@@ -1,0 +1,249 @@
+"""Authentication business logic — register, login, refresh, logout."""
+
+import hashlib
+import logging
+from datetime import datetime
+import uuid
+from fastapi import Depends, HTTPException, status
+from sqlalchemy import select, update
+from db.session import get_db
+from fastapi.security import HTTPBearer
+from sqlalchemy.ext.asyncio import AsyncSession
+from core.jwt import TokenError, create_access_token, create_refresh_token, decode_token
+from core.security import verify_password
+from models.refresh_token import RefreshToken
+from models.user import User
+from schemas.auth import TokenResponse
+from schemas.user import UserCreate
+from core.security import hash
+
+logger = logging.getLogger(__name__)
+http_bearer = HTTPBearer()
+
+# ── Helpers ─────────────────────────────────────────────────────
+
+def _hash_token(raw_token: str) -> str:
+    """SHA-256 hash of the raw refresh token for DB storage."""
+    return hashlib.sha256(raw_token.encode("utf-8")).hexdigest()
+
+
+# ── Service Functions ───────────────────────────────────────────
+
+async def register_user(data: UserCreate, db: AsyncSession) -> User:
+    """Create a new user account.
+
+    Raises HTTPException 400 if email/username already taken.
+    """
+    # Check duplicate email
+    result = await db.execute(select(User).where(User.email == data.email))
+    if result.scalar_one_or_none():
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Email already registered",
+        )
+
+    # Check duplicate username (if provided)
+    if data.username:
+        result = await db.execute(select(User).where(User.username == data.username))
+        if result.scalar_one_or_none():
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Username already taken",
+            )
+
+    user = User(
+        email=data.email,
+        username=data.username,
+        hashed_password=hash(data.password),
+    )
+    db.add(user)
+    await db.commit()  
+    await db.refresh(user)
+
+    logger.info("New user registered: %s", user.email)
+    return user
+
+
+async def authenticate_user(email: str, password: str, db: AsyncSession) -> TokenResponse:
+    """Validate credentials and return a token pair.
+
+    Raises HTTPException 401 on bad credentials.
+    """
+    result = await db.execute(select(User).where(User.email == email))
+    user = result.scalar_one_or_none()
+
+    if not user or not verify_password(password, user.hashed_password):
+        logger.warning("Failed login attempt for: %s", email)
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid email or password",
+        )
+
+    if not user.is_active:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Account is deactivated",
+        )
+
+    # Generate tokens
+    access_token = create_access_token(str(user.id))
+    raw_refresh, jti, expire = create_refresh_token(str(user.id))
+
+    # Store hashed refresh token
+    refresh_record = RefreshToken(
+        user_id=user.id,
+        token_hash=_hash_token(raw_refresh),
+        jti=jti,
+        expires_at=expire,
+    )
+    db.add(refresh_record)
+    await db.commit()
+
+    logger.info("User logged in: %s", email)
+    return TokenResponse(
+        access_token=access_token,
+        refresh_token=raw_refresh,
+    )
+
+
+async def refresh_tokens(raw_refresh_token: str, db: AsyncSession) -> TokenResponse:
+    """
+    Rotate the refresh token and return a new token pair.
+    """
+    try:
+        payload = decode_token(raw_refresh_token, expected_type="refresh")
+    except TokenError:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid or expired refresh token",
+        )
+
+    jti = payload["jti"]
+    user_id = payload["sub"]
+    hash_token = _hash_token(raw_refresh_token)
+
+    # Revoke token
+    result = await db.execute(
+            update(RefreshToken)
+            .where(
+                RefreshToken.jti == jti,
+                RefreshToken.token_hash == hash_token ,
+                RefreshToken.revoked == False,
+            )
+            .values(revoked=True)
+        )
+    if result.rowcount != 1:
+        logger.warning("Refresh token reuse detected for user %s", user_id)
+        await db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid refresh token",
+        )
+    
+    await db.commit()
+
+    result = await db.execute(select(RefreshToken).where(RefreshToken.jti == jti))
+    token_record = result.scalar_one_or_none()
+
+    if token_record is None:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Refresh token not found",
+        )
+
+    # Check expiration (extra guard)
+    if token_record.expires_at < datetime.utcnow():
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Refresh token expired",
+        )
+
+    # ── Rotate ──────────────────────────────────────────────
+    # Issue new pair
+    new_access = create_access_token(user_id)
+    new_raw_refresh, new_jti, expire = create_refresh_token(user_id)
+
+    new_record = RefreshToken(
+        user_id=token_record.user_id,
+        token_hash=_hash_token(new_raw_refresh),
+        jti=new_jti,
+        expires_at=expire,
+    )
+    db.add(new_record)
+    await db.commit()
+
+    logger.info("Refresh token rotated for user %s", user_id)
+    return TokenResponse(
+        access_token=new_access,
+        refresh_token=new_raw_refresh,
+    )
+
+
+async def logout(raw_refresh_token: str, db: AsyncSession)-> None:
+    """Revoke the given refresh token."""
+    try:
+        payload = decode_token(raw_refresh_token, expected_type="refresh")
+    except TokenError:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid refresh token",
+        )
+    user_id = payload["sub"]
+    jti = payload["jti"]
+    hash_token = _hash_token(raw_refresh_token)
+
+    # Revoke token
+    result = await db.execute(
+            update(RefreshToken)
+            .where(
+                RefreshToken.jti == jti,
+                RefreshToken.token_hash == hash_token ,
+                RefreshToken.revoked == False,
+            )
+            .values(revoked=True)
+        )
+    if result.rowcount != 1:
+        logger.warning("Refresh token reuse detected for user %s", user_id)
+        await db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid refresh token",
+        )
+    
+    await db.commit()   
+
+    logger.info("User logged out, token jti=%s revoked", jti)
+
+
+async def get_current_user(
+    token: str = Depends(http_bearer),
+    db: AsyncSession = Depends(get_db),
+) -> User:
+    """FastAPI dependency — extracts and validates the access token, returns the User.
+    Raises HTTPException 401 if the token is invalid or the user does not exist.
+    """
+    try:
+        payload = decode_token(token.credentials, expected_type="access")
+    except TokenError:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid or expired access token",
+        )
+
+    user_id = uuid.UUID(payload["sub"])
+    result = await db.execute(select(User).where(User.id == user_id))
+    user = result.scalar_one_or_none()
+
+    if user is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="User not found",
+        )
+
+    if not user.is_active:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Account is deactivated",
+        )
+
+    return user

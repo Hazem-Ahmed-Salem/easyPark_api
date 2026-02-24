@@ -1,0 +1,79 @@
+"""JWT access / refresh token creation and validation."""
+
+import uuid
+from datetime import datetime, timedelta, timezone
+
+from jose import JWTError, jwt
+from schemas.auth import TokenResponse
+from core.config import settings
+
+
+class TokenError(Exception):
+    """Raised when a token is invalid, expired, or has the wrong type."""
+
+
+
+def create_access_token(user_id: str,) -> str:
+    """
+    Create an access token.
+    """
+    expires_delta = timedelta(minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES)
+    now = datetime.now(timezone.utc)
+    expire = now + expires_delta
+    payload = {
+        "sub": user_id,
+        "type": "access",
+        "iat": now,
+        "exp": expire,
+    }
+    token = jwt.encode(payload, settings.JWT_SECRET_KEY, algorithm=settings.JWT_ALGORITHM)
+
+    return token
+
+def create_refresh_token(user_id: str) -> tuple[str, str, datetime]:
+    """
+    Create a refresh token.
+    """
+    expires_delta = timedelta(days=settings.REFRESH_TOKEN_EXPIRE_DAYS)
+    jti = uuid.uuid4().hex
+    now = datetime.now(timezone.utc)
+    expire = now + expires_delta
+    payload = {
+        "sub": user_id,
+        "jti":jti,
+        "type": "refresh",
+        "iat": now,
+        "exp": expire,
+    }
+    token = jwt.encode(payload, settings.JWT_SECRET_KEY, algorithm=settings.JWT_ALGORITHM)
+    return token, jti, expire
+
+def generateJWT(user_id: uuid.UUID) -> TokenResponse:
+    user_id_str = str(user_id)
+    access_token = create_access_token(user_id_str)
+    refresh_token, jti, expire = create_refresh_token(user_id_str)
+    return TokenResponse(
+        access_token=access_token,
+        refresh_token=refresh_token,
+    )
+
+
+def decode_token(token: str, *, expected_type: str = "access") -> dict:
+    """Decode and validate a JWT.
+
+    Raises:
+        TokenError: on any validation failure (signature, expiry, type).
+    """
+    try:
+        payload = jwt.decode(
+            token,
+            settings.JWT_SECRET_KEY,
+            algorithms=[settings.JWT_ALGORITHM],
+        )
+    except JWTError as exc:
+        raise TokenError(f"Invalid token: {exc}") 
+
+    if payload.get("type") != expected_type:
+        raise TokenError(f"Expected token type '{expected_type}', got '{payload.get('type')}'")
+
+    return payload
