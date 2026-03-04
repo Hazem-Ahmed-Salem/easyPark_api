@@ -1,9 +1,12 @@
 """Authentication business logic — register, login, refresh, logout."""
 
+from schemas.user import UserRegisterRead
 import hashlib
 import logging
 from datetime import datetime
 import uuid
+from pydantic import EmailStr
+from sqlalchemy.exc import IntegrityError
 from fastapi import Depends, HTTPException, status
 from sqlalchemy import select, update
 from db.session import get_db
@@ -12,10 +15,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from core.jwt import TokenError, create_access_token, create_refresh_token, decode_token
 from core.security import verify_password
 from models.refresh_token import RefreshToken
-from models.user import User
+from models.user import User, Profile
 from schemas.auth import TokenResponse
 from schemas.user import UserCreate
 from core.security import hash
+import re
 
 logger = logging.getLogger(__name__)
 http_bearer = HTTPBearer()
@@ -26,42 +30,66 @@ def _hash_token(raw_token: str) -> str:
     """SHA-256 hash of the raw refresh token for DB storage."""
     return hashlib.sha256(raw_token.encode("utf-8")).hexdigest()
 
+def _is_phone_number(phone_number: str) -> bool:
+    """Check if the phone number is a valid Egyptian phone number."""
+    return re.match(r"^01[0125][0-9]{8}$", phone_number)
+
+
+def _is_valid_email(email: str) -> bool:
+    """Check if the email is a valid email address."""
+    pattern = r"^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$"
+    return bool(re.fullmatch(pattern, email))
 
 # ── Service Functions ───────────────────────────────────────────
 
-async def register_user(data: UserCreate, db: AsyncSession) -> User:
+async def register_user(data: UserCreate, db: AsyncSession):
     """Create a new user account.
 
     Raises HTTPException 400 if email/username already taken.
     """
-    # Check duplicate email
-    result = await db.execute(select(User).where(User.email == data.email))
-    if result.scalar_one_or_none():
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Email already registered",
-        )
-
-    # Check duplicate username (if provided)
-    if data.username:
-        result = await db.execute(select(User).where(User.username == data.username))
-        if result.scalar_one_or_none():
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                detail="Username already taken",
-            )
-
     user = User(
         email=data.email,
         username=data.username,
-        hashed_password=hash(data.password),
+        hashed_password=hash(data.password), 
+        role=data.role,
     )
-    db.add(user)
-    await db.commit()  
-    await db.refresh(user)
+    profile = Profile(
+        first_name=data.first_name,
+        last_name=data.last_name,
+        phone_number=data.phone_number,
+    )
+    user.profile = profile
+    try:
+        db.add(user)
+        await db.commit()  
+        await db.refresh(user)
+    except IntegrityError as e:
+        await db.rollback()
+        error=str(e)
+        if re.search(r"UNIQUE constraint failed: users.email", error):
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Email already registered",
+            )
+        elif re.search(r"UNIQUE constraint failed: users.username", error):
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,    
+                detail="Username already registered",
+            )
+        elif re.search(r"UNIQUE constraint failed: profiles.phone_number", error):
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,        
+                detail="Phone number already registered",
+            )
+        else:
+            logger.error(error)
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,    
+                detail="Some error occurred during registration",
+            )
 
     logger.info("New user registered: %s", user.email)
-    return user
+    return user.id
 
 
 async def authenticate_user(email: str, password: str, db: AsyncSession) -> TokenResponse:
@@ -69,9 +97,17 @@ async def authenticate_user(email: str, password: str, db: AsyncSession) -> Toke
 
     Raises HTTPException 401 on bad credentials.
     """
-    result = await db.execute(select(User).where(User.email == email))
+    if _is_phone_number(email):
+        result = await db.execute(select(User).join(Profile).where(Profile.phone_number == email))
+    elif _is_valid_email(email):
+        result = await db.execute(select(User).where(User.email == email))
+    else:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Invalid email or password",
+        )
+    
     user = result.scalar_one_or_none()
-
     if not user or not verify_password(password, user.hashed_password):
         logger.warning("Failed login attempt for: %s", email)
         raise HTTPException(

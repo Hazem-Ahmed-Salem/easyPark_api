@@ -6,7 +6,7 @@ from db.session import get_db
 from models.user import User
 from core.jwt import generateJWT
 from schemas.auth import LoginRequest, MessageResponse, RefreshRequest, TokenResponse, RegisterResponse
-from schemas.user import UserCreate, UserRead
+from schemas.user import UserCreate, UserRead, UserRegisterRead
 from services.auth_service import (
     authenticate_user,
     get_current_user,
@@ -22,12 +22,12 @@ router = APIRouter(prefix="/api/v1/auth", tags=["Authentication"])
 @router.post("/register", response_model=RegisterResponse, status_code=201)
 async def register(data: UserCreate, db: AsyncSession = Depends(get_db)):
     """Register a new user account."""
-    user:UserRead = await register_user(data, db)
-    if user:
-        tokens:TokenResponse = generateJWT(user.id)
+    user_id = await register_user(data, db)
+    if user_id:
+        tokens:TokenResponse = generateJWT(user_id)
         return RegisterResponse(
             message="User registered successfully",
-            user=user,
+            user=UserRegisterRead(id=str(user_id)),
             tokens=tokens,
     )
     else:

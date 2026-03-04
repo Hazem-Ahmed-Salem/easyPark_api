@@ -1,11 +1,11 @@
 """Pydantic schemas for authentication requests and responses."""
 
 from pydantic import BaseModel, EmailStr, Field
-from schemas.user import UserRead
+from schemas.user import UserRead, UserRegisterRead
 
 class LoginRequest(BaseModel):
     """Schema for the login endpoint."""
-    email: EmailStr
+    email: str
     password: str = Field(..., min_length=1)
 
 
@@ -28,5 +28,5 @@ class MessageResponse(BaseModel):
 class RegisterResponse(BaseModel):
     """Schema for user registration response."""
     message: str
-    user: UserRead
+    user: UserRegisterRead
     tokens: TokenResponse
