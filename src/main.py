@@ -5,9 +5,8 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-
-from api.v1.auth import router as auth_router
-from db.session import engine, create_db_and_tables
+from src.api.v1.auth import router as auth_router
+from src.db.session import engine, create_db_and_tables
 
 logging.basicConfig(
     level=logging.INFO,

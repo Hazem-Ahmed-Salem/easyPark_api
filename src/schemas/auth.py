@@ -1,7 +1,7 @@
 """Pydantic schemas for authentication requests and responses."""
 
 from pydantic import BaseModel, EmailStr, Field
-from schemas.user import UserRead, UserRegisterRead
+from src.schemas.user import UserRead, UserRegisterRead
 
 class LoginRequest(BaseModel):
     """Schema for the login endpoint."""

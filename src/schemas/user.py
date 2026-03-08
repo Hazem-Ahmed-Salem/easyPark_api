@@ -12,9 +12,20 @@ class UserCreate(BaseModel):
     username: str | None = Field(None, min_length=3, max_length=50)
     first_name: str = Field(..., max_length=255)
     last_name: str = Field(..., max_length=255)
-    phone_number: str = Field(..., max_length=15,min_length=11) # TODO: ADD this validation to the Database model #Confirm with regex
+    phone_number: str = Field(..., max_length=15,min_length=11)
     role: str = Field(..., max_length=255)
     
+class AdminCreate(BaseModel):
+    """Schema for admin registration."""
+    email: EmailStr
+    password: str = Field(..., min_length=8, max_length=64)
+    username: str | None = Field(None, min_length=3, max_length=50)
+    first_name: str = Field(..., max_length=255)
+    last_name: str = Field(..., max_length=255)
+    phone_number: str = Field(..., max_length=15,min_length=11) 
+    
+
+
 
 class UserRead(BaseModel):
     """Schema for returning user data (no sensitive fields)."""

@@ -4,8 +4,8 @@ import uuid
 from datetime import datetime, timedelta, timezone
 
 from jose import JWTError, jwt
-from schemas.auth import TokenResponse
-from core.config import settings
+from src.schemas.auth import TokenResponse
+from src.core.config import settings
 
 
 class TokenError(Exception):

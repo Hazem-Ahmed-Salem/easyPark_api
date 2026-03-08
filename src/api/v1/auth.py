@@ -2,16 +2,17 @@
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
-from db.session import get_db
-from models.user import User
-from core.jwt import generateJWT
-from schemas.auth import LoginRequest, MessageResponse, RefreshRequest, TokenResponse, RegisterResponse
-from schemas.user import UserCreate, UserRead, UserRegisterRead
-from services.auth_service import (
+from src.db.session import get_db
+from src.models.user import User
+from src.core.jwt import generateJWT
+from src.schemas.auth import LoginRequest, MessageResponse, RefreshRequest, TokenResponse, RegisterResponse
+from src.schemas.user import AdminCreate, UserCreate, UserRead, UserRegisterRead
+from src.domain.auth.services import (
     authenticate_user,
     get_current_user,
     logout,
     refresh_tokens,
+    register_admin_user,
     register_user,
 )
 
@@ -34,9 +35,30 @@ async def register(data: UserCreate, db: AsyncSession = Depends(get_db)):
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Some error occurred after registration",
+        )
+        
+        
+@router.post("/admin", response_model=RegisterResponse, status_code=201)
+async def register_admin(
+    data: AdminCreate,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db)
+    ):
+    """Register a new admin user."""
+    user_id = await register_admin_user(data, current_user, db)
+    if user_id:
+        tokens:TokenResponse = generateJWT(user_id)
+        return RegisterResponse(
+            message="User registered successfully",
+            user=UserRegisterRead(id=str(user_id)),
+            tokens=tokens,
+    )
+    else:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Some error occurred after registration",
         )    
         
-
 
 @router.post("/login", response_model=TokenResponse)
 async def login(data: LoginRequest, db: AsyncSession = Depends(get_db)):

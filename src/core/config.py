@@ -1,6 +1,7 @@
 """Application configuration via pydantic-settings."""
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
+import os
 
 
 class Settings(BaseSettings):
@@ -13,13 +14,14 @@ class Settings(BaseSettings):
     )
 
     # ── Database ────────────────────────────────────────────────
-    DATABASE_URL: str = "sqlite+aiosqlite:///./easypark.db"
+    DATABASE_URL: str = os.getenv("DATABASE_URL")
 
     # ── JWT ─────────────────────────────────────────────────────
     JWT_SECRET_KEY: str = "change-me-in-production-use-a-256-bit-key"
     JWT_ALGORITHM: str = "HS256"
-    ACCESS_TOKEN_EXPIRE_MINUTES: int = 3
+    ACCESS_TOKEN_EXPIRE_MINUTES: int = 5
     REFRESH_TOKEN_EXPIRE_DAYS: int = 7
+
 
 
 settings = Settings()
