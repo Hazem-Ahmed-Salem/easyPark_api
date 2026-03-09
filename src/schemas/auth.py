@@ -25,19 +25,7 @@ class PasswordResetOTPResponse(BaseModel):
     otp_type: str = "PasswordResetOTP"
 
 
-class GoogleToken(BaseModel):
-    """Schema for Google OAuth token exchange."""
-    token: str
 
-class GoogleUser(BaseModel):
-    """Schema for user info returned by Google."""
-    google_id: str
-    email: str
-    name: str | None
-    picture: str | None
-    given_name: str | None
-    family_name: str | None
-    email_verified: bool | None
 
 
 class RefreshRequest(BaseModel):
@@ -51,6 +39,7 @@ class MessageResponse(BaseModel):
 
 class RegisterResponse(BaseModel):
     """Schema for user registration response."""
-    message: str
+    message: str = "User registered successfully"
     user: UserRegisterRead
     tokens: TokenResponse
+    
