@@ -1,5 +1,9 @@
+from fastapi import HTTPException
 import re
 import hashlib
+from datetime import datetime, timedelta
+from sqlalchemy import select, func
+from src.models.password_reset_otp import PasswordResetOTP
 
 
 def _hash_token(raw_token: str) -> str:
@@ -20,3 +24,29 @@ def _is_valid_email(email: str) -> bool:
 def _is_strong_password(password: str) -> bool:
     password_regex = re.compile(r"^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[@$!%*?&])[A-Za-z\d@$!%*?&]{8,}$")
     return bool(password_regex.match(password))
+
+def validate_password_strength(password: str) -> None:
+    if not _is_strong_password(password):
+        raise ValueError(
+            "Password must be at least 8 characters long and include uppercase, lowercase, number, and special character."
+        )
+        
+
+
+async def check_otp_rate_limit(user_id, db):
+
+    window = datetime.utcnow() - timedelta(minutes=10)
+    result = await db.execute(
+        select(func.count())
+        .select_from(PasswordResetOTP)
+        .where(
+            PasswordResetOTP.user_id == user_id,
+            PasswordResetOTP.created_at >= window
+        )
+    )
+    count = result.scalar()
+    if count >= 3:
+        raise HTTPException(
+            status_code=429,
+            detail="Too many OTP requests. Try again later."
+        )

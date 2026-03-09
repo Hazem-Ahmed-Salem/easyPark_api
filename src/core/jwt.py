@@ -4,9 +4,8 @@ import uuid
 from datetime import datetime, timedelta, timezone
 
 from jose import JWTError, jwt
-from src.schemas.auth import TokenResponse
+from src.schemas.auth import  TokenResponse
 from src.core.config import settings
-
 
 class TokenError(Exception):
     """Raised when a token is invalid, expired, or has the wrong type."""
@@ -77,3 +76,8 @@ def decode_token(token: str, *, expected_type: str = "access") -> dict:
         raise TokenError(f"Expected token type '{expected_type}', got '{payload.get('type')}'")
 
     return payload
+
+
+
+
+

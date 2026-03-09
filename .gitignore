@@ -7,7 +7,7 @@ wheels/
 migrations/
 alembic.ini
 *.egg-info
-
+src/create_admin.py
 # Virtual environments
 .venv
 easypark.db

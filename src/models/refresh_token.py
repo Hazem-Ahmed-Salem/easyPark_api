@@ -13,14 +13,13 @@ class RefreshToken(SQLModel, table=True):
     token_hash: str = Field(nullable=False)
     jti: str = Field(unique=True, index=True, nullable=False)
     expires_at: datetime = Field(
-    default_factory=lambda: datetime.now(timezone.utc),
-    sa_column=Column(DateTime(timezone=True), nullable=False),
+        sa_column=Column(DateTime(timezone=True), nullable=False),
     )
     revoked: bool = Field(default=False)
     
     created_at: datetime = Field(
-    default_factory=lambda: datetime.now(timezone.utc),
-    sa_column=Column(DateTime(timezone=True), nullable=False),
+        default_factory=lambda: datetime.now(timezone.utc),
+        sa_column=Column(DateTime(timezone=True), nullable=False),
     )
 
     

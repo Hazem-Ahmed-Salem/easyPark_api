@@ -63,6 +63,10 @@ class User(SQLModel, table=True):
         cascade_delete= True
     )
     oauth_accounts: list["OAuthAccount"] = Relationship(back_populates="user")
+    
+    password_reset_otps: list["PasswordResetOTP"] = Relationship(
+        back_populates="user"
+    )
 
     def __repr__(self) -> str:
         return f"<User {self.email}>"
@@ -155,7 +159,7 @@ class Profile(SQLModel, table=True):
 
     profile_picture: str | None = Field(default=None, nullable=True)
 
-    phone_number: str = Field(regex=r"^[0-9]{11,15}$",nullable=False, min_length=11, max_length=15,unique=True)
+    phone_number: str | None = Field(regex=r"^[0-9]{11,15}$",nullable=True, min_length=11, max_length=15,unique=True)
 
     address: str | None = Field(default=None, nullable=True)
     

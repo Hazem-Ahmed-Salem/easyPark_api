@@ -12,7 +12,7 @@ class UserCreate(BaseModel):
     username: str | None = Field(None, min_length=3, max_length=50)
     first_name: str = Field(..., max_length=255)
     last_name: str = Field(..., max_length=255)
-    phone_number: str = Field(..., max_length=15,min_length=11)
+    # phone_number: str = Field(..., max_length=15,min_length=11)
     role: str = Field(..., max_length=255)
     
 class AdminCreate(BaseModel):
@@ -24,8 +24,13 @@ class AdminCreate(BaseModel):
     last_name: str = Field(..., max_length=255)
     phone_number: str = Field(..., max_length=15,min_length=11) 
     
+class ForgetPasswordRequest(BaseModel):
+    email: EmailStr
 
-
+class ResetPasswordRequest(BaseModel):
+    email: EmailStr
+    otp: str = Field(..., min_length=6, max_length=6)
+    new_password: str = Field(..., min_length=8, max_length=64)
 
 class UserRead(BaseModel):
     """Schema for returning user data (no sensitive fields)."""

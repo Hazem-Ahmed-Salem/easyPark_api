@@ -1,5 +1,10 @@
 import bcrypt
 from fastapi.security import OAuth2PasswordBearer
+from src.core.config import settings
+from src.core import jwt
+from src.core.jwt import decode_token
+from src.schemas.auth import PasswordResetOTPResponse
+import secrets
 
 oauth2_password_bearer = OAuth2PasswordBearer(tokenUrl="/api/v1/auth/login")
 
@@ -16,3 +21,18 @@ def verify_password(password: str, hashed_password: str) -> bool:
     pwd_bytes = password.encode("utf-8")
     hashed_bytes = hashed_password.encode("utf-8")
     return bcrypt.checkpw(pwd_bytes, hashed_bytes)
+
+# def verify_password_reset_token(token: str) -> dict:
+#     """Decode and validate a password reset token."""
+#     return decode_token(token, expected_type="password_reset")
+
+def create_password_reset_otp(user_id: str):
+    """Create a password reset OTP for the given user."""
+    # Generate a random 6-digit OTP
+    otp = str(secrets.randbelow(1000000)).zfill(6)
+    expires_at = jwt.datetime.now(jwt.timezone.utc) + jwt.timedelta(minutes=settings.PASSWORD_RESET_OTP_EXPIRE_MINUTES)
+    return PasswordResetOTPResponse(
+        otp=otp,
+        expires_at=expires_at,
+    )
+    

@@ -1,0 +1,49 @@
+from fastapi_mail import FastMail, MessageSchema
+from src.core.email import conf
+import datetime
+
+async def send_email(subject: str, email_to: str, body: str):
+
+    message = MessageSchema(
+        subject=subject,
+        recipients=[email_to],
+        body=body,
+        subtype="html"
+    )
+
+    fm = FastMail(conf)
+    await fm.send_message(message)
+
+
+async def send_otp_email(email: str, otp: str):
+
+    body = f"""
+    <h2>Password Reset</h2>
+    <p>Your OTP code is:</p>
+    <h1>{otp}</h1>
+    <p>This code will expire in 15 minutes.</p>
+    """
+
+    await send_email(
+        subject="EasyPark Password Reset",
+        email_to=email,
+        body=body
+    )    
+    
+    
+    
+async def send_password_reset_email(email: str, update_at: datetime.datetime):
+
+    body = f"""
+    <h2>Your Password has been Reset</h2>
+    <p>The date and time of the reset is:</p>
+    <h3>{update_at}</h3>
+    <p>This is to notify you that your password has been reset.</p>
+    <p>if you did not request this change,please contact support immediately.</p>
+    """
+
+    await send_email(
+        subject="EasyPark Password Reset",
+        email_to=email,
+        body=body
+    )
