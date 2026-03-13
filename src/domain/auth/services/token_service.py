@@ -116,3 +116,4 @@ async def logout(raw_refresh_token: str, db: AsyncSession)-> None:
     await db.commit()   
 
     logger.info("User logged out, token jti=%s revoked", jti)
+

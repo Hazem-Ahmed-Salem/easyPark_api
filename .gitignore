@@ -5,7 +5,6 @@ build/
 dist/
 wheels/
 migrations/
-alembic/
 alembic.ini
 *.egg-info
 src/create_admin.py

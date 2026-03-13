@@ -4,7 +4,8 @@ import uuid
 from datetime import datetime, timedelta, timezone
 
 from jose import JWTError, jwt
-from src.schemas.auth import  TokenResponse
+from src.domain.auth.utils import _hash_token
+from src.schemas.auth import  GenerateJWTResponse, TokenResponse
 from src.core.config import settings
 
 class TokenError(Exception):
@@ -47,13 +48,17 @@ def create_refresh_token(user_id: str) -> tuple[str, str, datetime]:
     token = jwt.encode(payload, settings.JWT_SECRET_KEY, algorithm=settings.JWT_ALGORITHM)
     return token, jti, expire
 
-def generateJWT(user_id: uuid.UUID) -> TokenResponse:
+def generateJWT(user_id: uuid.UUID) -> GenerateJWTResponse:
     user_id_str = str(user_id)
     access_token = create_access_token(user_id_str)
     refresh_token, jti, expire = create_refresh_token(user_id_str)
-    return TokenResponse(
+    return GenerateJWTResponse(
         access_token=access_token,
         refresh_token=refresh_token,
+        user_id=user_id_str,
+        token_hash=_hash_token(refresh_token),
+        jti=jti,
+        expires_at=expire,
     )
 
 
@@ -88,6 +93,23 @@ def create_password_reset_token(user_id: str) -> tuple[str, datetime]:
     payload = {
         "sub": user_id,
         "type": "password_reset",
+        "iat": now,
+        "exp": expire,
+    }
+    token = jwt.encode(payload, settings.JWT_SECRET_KEY, algorithm=settings.JWT_ALGORITHM)
+    return token, expire
+
+
+def create_email_verification_token(user_id: str) -> tuple[str, datetime]:
+    """
+    Create an email verification token.
+    """
+    expires_delta = timedelta(hours=settings.EMAIL_VERIFICATION_TOKEN_EXPIRE_HOURS)
+    now = datetime.now(timezone.utc)
+    expire = now + expires_delta
+    payload = {
+        "sub": user_id,
+        "type": "email_verification",
         "iat": now,
         "exp": expire,
     }

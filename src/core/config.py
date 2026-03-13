@@ -25,6 +25,8 @@ class Settings(BaseSettings):
     REFRESH_TOKEN_EXPIRE_DAYS: int = 7
     PASSWORD_RESET_TOKEN_EXPIRE_MINUTES: int = 5
     PASSWORD_RESET_OTP_EXPIRE_MINUTES: int = 5
+    EMAIL_VERIFICATION_TOKEN_EXPIRE_HOURS: int = 24
+    EMAIL_OTP_EXPIRY_MINUTES: int = 30
     
 
 class EmailSettings(BaseSettings):

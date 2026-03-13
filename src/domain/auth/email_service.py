@@ -1,6 +1,7 @@
 from fastapi_mail import FastMail, MessageSchema
 from src.core.email import conf
 import datetime
+from src.core.config import settings
 
 async def send_email(subject: str, email_to: str, body: str):
 
@@ -29,9 +30,7 @@ async def send_otp_email(email: str, otp: str):
         email_to=email,
         body=body
     )    
-    
-    
-    
+     
 async def send_password_reset_email(email: str, update_at: datetime.datetime):
 
     body = f"""
@@ -44,6 +43,21 @@ async def send_password_reset_email(email: str, update_at: datetime.datetime):
 
     await send_email(
         subject="EasyPark Password Reset",
+        email_to=email,
+        body=body
+    )
+    
+async def send_email_verification_email(email: str, otp: str):
+
+    body = f"""
+    <h2>Email Verification</h2>
+    <p>Your OTP code is:</p>
+    <h1>{otp}</h1>
+    <p>This code will expire in {settings.EMAIL_OTP_EXPIRY_MINUTES} minutes.</p>
+    """
+
+    await send_email(
+        subject="EasyPark Email Verification",
         email_to=email,
         body=body
     )

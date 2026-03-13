@@ -5,6 +5,7 @@ from enum import Enum
 from datetime import datetime, timezone
 from sqlmodel import Field, SQLModel,Relationship,DateTime, func,UUID
 from sqlalchemy import Column, text
+from src.models.email_verification import EmailVerifyToken
 from src.models.password_reset import PasswordResetToken, PasswordResetOTP
 
 
@@ -77,10 +78,18 @@ class User(SQLModel, table=True):
         back_populates="user",
         cascade_delete= True
     )
+    email_verify_tokens: list["EmailVerifyToken"] = Relationship(
+        back_populates="user",
+        cascade_delete= True
+    )
+    email_verify_otps: list["EmailVerifyOTP"] = Relationship(
+        back_populates="user",
+        cascade_delete= True
+    )
+
 
     def __repr__(self) -> str:
         return f"<User {self.email}>"
-
 
 
 class Password(SQLModel, table=True):

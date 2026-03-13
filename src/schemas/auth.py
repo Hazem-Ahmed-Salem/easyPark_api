@@ -17,12 +17,27 @@ class TokenResponse(BaseModel):
     refresh_token: str
     token_type: str = "bearer"
     
+class GenerateJWTResponse(BaseModel):
+    """Schema for token pair returned on login / refresh."""
+    access_token: str
+    refresh_token: str
+    user_id: str
+    token_hash: str
+    jti: str
+    expires_at: datetime.datetime
+    
 
 class PasswordResetOTPResponse(BaseModel):
     """Schema for password reset response."""
     otp: str
     expires_at: datetime.datetime
-    otp_type: str = "PasswordResetOTP"
+    otp_type: str = "password_reset_otp"
+
+class EmailVerificationOTPResponse(BaseModel):
+    """Schema for email verification response."""
+    otp: str
+    expires_at: datetime.datetime
+    otp_type: str = "email_verification_otp"
 
 class VerifyOTPRequest(BaseModel):
     """Schema for OTP verification."""

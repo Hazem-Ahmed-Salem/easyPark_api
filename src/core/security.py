@@ -3,7 +3,7 @@ from fastapi.security import OAuth2PasswordBearer
 from src.core.config import settings
 from src.core import jwt
 from src.core.jwt import decode_token
-from src.schemas.auth import PasswordResetOTPResponse
+from src.schemas.auth import EmailVerificationOTPResponse, PasswordResetOTPResponse
 import secrets
 
 oauth2_password_bearer = OAuth2PasswordBearer(tokenUrl="/api/v1/auth/login")
@@ -35,4 +35,12 @@ def create_password_reset_otp(user_id: str):
         otp=otp,
         expires_at=expires_at,
     )
-    
+
+def create_email_verification_otp(user_id: str):
+    """Create an email verification OTP for the given user."""
+    otp = str(secrets.randbelow(1000000)).zfill(6)
+    expires_at = jwt.datetime.now(jwt.timezone.utc) + jwt.timedelta(minutes=settings.EMAIL_OTP_EXPIRY_MINUTES)
+    return EmailVerificationOTPResponse(
+        otp=otp,
+        expires_at=expires_at,
+    )
