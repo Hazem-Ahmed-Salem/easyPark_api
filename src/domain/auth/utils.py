@@ -3,7 +3,7 @@ import re
 import hashlib
 from datetime import datetime, timedelta
 from sqlalchemy import select, func
-from src.models.password_reset_otp import PasswordResetOTP
+from src.models.password_reset import PasswordResetOTP
 
 
 def _hash_token(raw_token: str) -> str:

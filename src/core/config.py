@@ -23,7 +23,9 @@ class Settings(BaseSettings):
     JWT_ALGORITHM: str = "HS256"
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 5
     REFRESH_TOKEN_EXPIRE_DAYS: int = 7
-    PASSWORD_RESET_OTP_EXPIRE_MINUTES: int = 15
+    PASSWORD_RESET_TOKEN_EXPIRE_MINUTES: int = 5
+    PASSWORD_RESET_OTP_EXPIRE_MINUTES: int = 5
+    
 
 class EmailSettings(BaseSettings):
     MAIL_USERNAME: str   = "easyPark.parking.app@gmail.com"

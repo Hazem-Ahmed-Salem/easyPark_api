@@ -3,27 +3,24 @@
 from fastapi import APIRouter, Depends, HTTPException, status
 from fastapi import BackgroundTasks
 from sqlalchemy.ext.asyncio import AsyncSession
+from fastapi.security import HTTPBearer
 from src.db.session import get_db
 from src.domain.auth.google_auth_service import verify_google_token
 from src.models.user import User
 from src.core.jwt import generateJWT
-from src.schemas.auth import  LoginRequest, MessageResponse, RefreshRequest, TokenResponse, RegisterResponse
+from src.schemas.auth import  LoginRequest, MessageResponse, RefreshRequest, TokenResponse, RegisterResponse, VerifyOTPRequest, VerifyOTPResponse
 from src.schemas.google import GoogleResponse, GoogleUser,GoogleToken
 from src.schemas.user import AdminCreate, ForgetPasswordRequest, ResetPasswordRequest, UserCreate, UserRead, UserRegisterRead
-from src.domain.auth.services import (
-    authenticate_user,
-    forget_password,
-    get_current_user,
-    logout,
-    refresh_tokens,
-    register_admin_user,
-    register_regular_user,
-    register_google_user,
-    reset_password,
-)
+from src.domain.auth.services.authentication_service import authenticate_user
+from src.domain.auth.services.registration_service import register_regular_user, register_admin_user
+from src.domain.auth.services.token_service import refresh_tokens, logout
+from src.domain.auth.services.password_reset_service import forget_password, reset_password, verify_password_reset_otp
+from src.domain.auth.dependencies.current_user import get_current_user
+from src.domain.auth.services.oauth_service import register_google_user 
 
 router = APIRouter(prefix="/api/v1/auth", tags=["Authentication"])
 
+http_bearer = HTTPBearer()
 
 
 @router.post("/register", response_model=RegisterResponse, status_code=201)
@@ -104,6 +101,8 @@ async def google_login(token_id:GoogleToken, db: AsyncSession = Depends(get_db))
         email=google_user.email,
         first_name=google_user.given_name,
         last_name=google_user.family_name,
+        provider_account_id=google_user.google_id,
+        is_verified= google_user.email_verified
     )
     if user_id:
         tokens:TokenResponse = generateJWT(user_id)
@@ -118,14 +117,23 @@ async def google_login(token_id:GoogleToken, db: AsyncSession = Depends(get_db))
         )
 
 
-@router.post("/forget-password", status_code=200)
+@router.post("/forget-password", status_code=200, response_model=MessageResponse)
 async def request_forget_password(data: ForgetPasswordRequest, background_tasks: BackgroundTasks, db: AsyncSession = Depends(get_db)):
-    return await forget_password(data, background_tasks, db)
+    return MessageResponse(message=await forget_password(data, background_tasks, db))
+
+@router.post("/verify-otp", status_code=200, response_model=VerifyOTPResponse)
+async def request_verify_otp(data: VerifyOTPRequest, db: AsyncSession = Depends(get_db)):
+    token = await verify_password_reset_otp(data, db)
+    return VerifyOTPResponse(token=token)
 
 
-@router.post("/reset-password", status_code=200)
-async def request_reset_password(data: ResetPasswordRequest,background_tasks: BackgroundTasks, db: AsyncSession = Depends(get_db)):
-    user_id:str = await reset_password(data, background_tasks, db)
+@router.post("/reset-password", status_code=200,response_model=MessageResponse)
+async def request_reset_password(
+    data: ResetPasswordRequest,
+    background_tasks: BackgroundTasks,
+    db: AsyncSession = Depends(get_db),
+    token: str = Depends(http_bearer)
+):
+    user_email:str = await reset_password(data,token ,background_tasks, db)
     
-    return user_id 
-    
+    return MessageResponse(message=f"Password has been successfully reset for user: {user_email}")

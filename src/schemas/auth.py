@@ -24,8 +24,10 @@ class PasswordResetOTPResponse(BaseModel):
     expires_at: datetime.datetime
     otp_type: str = "PasswordResetOTP"
 
-
-
+class VerifyOTPRequest(BaseModel):
+    """Schema for OTP verification."""
+    email: EmailStr
+    otp: str = Field(..., min_length=6, max_length=6)
 
 
 class RefreshRequest(BaseModel):
@@ -43,3 +45,8 @@ class RegisterResponse(BaseModel):
     user: UserRegisterRead
     tokens: TokenResponse
     
+class VerifyOTPResponse(BaseModel):
+    """Schema for email verification."""
+    message: str = "OTP verified successfully"
+    token: str
+    token_type: str = "PasswordReset"

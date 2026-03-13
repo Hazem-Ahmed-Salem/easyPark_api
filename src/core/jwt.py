@@ -78,6 +78,18 @@ def decode_token(token: str, *, expected_type: str = "access") -> dict:
     return payload
 
 
-
-
-
+def create_password_reset_token(user_id: str) -> tuple[str, datetime]:
+    """
+    Create a password reset token.
+    """
+    expires_delta = timedelta(minutes=settings.PASSWORD_RESET_TOKEN_EXPIRE_MINUTES)
+    now = datetime.now(timezone.utc)
+    expire = now + expires_delta
+    payload = {
+        "sub": user_id,
+        "type": "password_reset",
+        "iat": now,
+        "exp": expire,
+    }
+    token = jwt.encode(payload, settings.JWT_SECRET_KEY, algorithm=settings.JWT_ALGORITHM)
+    return token, expire
