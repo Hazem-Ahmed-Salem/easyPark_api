@@ -8,7 +8,7 @@ migrations/
 # alembic.ini
 *.egg-info
 src/create_admin.py
-
+backuppy.txt
 # Virtual environments
 .venv
 easypark.db

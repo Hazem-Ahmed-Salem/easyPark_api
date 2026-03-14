@@ -1,16 +1,21 @@
 import logging
 import uuid
-from fastapi import HTTPException
+from fastapi import BackgroundTasks, HTTPException
+from src.core.jwt import generateJWT
+from src.domain.auth.email_service import send_email_verification_email
 from src.domain.auth.error import handle_integrity_error
+from src.models.email_verification import EmailVerifyOTP
+from src.models.refresh_token import RefreshToken
 from src.models.user import  UserRole
 from pydantic import EmailStr
 from sqlalchemy.exc import IntegrityError
 from fastapi.security import HTTPBearer
 from sqlalchemy.ext.asyncio import AsyncSession
 from src.models.user import User, Profile , Password
+from src.schemas.auth import EmailVerificationOTPResponse, GenerateJWTResponse, RegisterResponse, TokenResponse
 from src.schemas.user import AdminCreate, UserCreate
-from src.core.security import hash
-from src.domain.auth.utils import  validate_password_strength
+from src.core.security import create_email_verification_otp, hash
+from src.domain.auth.utils import  _hash_token, validate_password_strength
 
 
 logger = logging.getLogger(__name__)
@@ -26,9 +31,6 @@ async def create_user(
     is_verified: bool | None = None,
 ) -> User:
     try:
-        if role == UserRole.ADMIN:
-            raise ValueError("Cannot register as admin")
-
         user = User(
             email=email.lower(),
             username=username.strip().lower() if username else None,
@@ -78,77 +80,164 @@ async def create_profile(
 
     db.add(profile)
 
-async def register_regular_user(data: UserCreate, db: AsyncSession):
+async def register_regular_user(
+    data: UserCreate,
+    db: AsyncSession,
+    background_tasks: BackgroundTasks,
+) -> RegisterResponse:
 
     try:
-        user = await create_user(
-            db=db,
+        if UserRole(data.role) == UserRole.ADMIN:
+            raise ValueError("Cannot register as admin")
+
+        async with db.begin():  
+
+            # 1️⃣ Create user
+            user = await create_user(
+                db=db,
+                email=data.email,
+                username=data.username,
+                role=UserRole(data.role),
+            )
+
+            # 2️⃣ Create password
+            await create_password(
+                db=db,
+                user_id=user.id,
+                password=data.password,
+            )
+
+            # 3️⃣ Create profile
+            await create_profile(
+                db=db,
+                user_id=user.id,
+                first_name=data.first_name,
+                last_name=data.last_name,
+            )
+
+            # 4️⃣ Generate JWT refresh token
+            tokens: GenerateJWTResponse = generateJWT(user.id)
+
+            refresh_record = RefreshToken(
+                jti=tokens.jti,
+                token_hash=tokens.token_hash,
+                user_id=user.id,
+                expires_at=tokens.expires_at,
+            )
+
+            # 5️⃣ Generate email verification OTP
+            otp: EmailVerificationOTPResponse = create_email_verification_otp(str(user.id))
+
+            email_otp = EmailVerifyOTP(
+                otp_hash=_hash_token(otp.otp),
+                expires_at=otp.expires_at,
+                user_id=user.id,
+            )
+
+            # 6️⃣ Save records
+            db.add_all([refresh_record, email_otp])
+
+        # 🔓 Transaction commits automatically here
+
+        # 7️⃣ Send email AFTER commit
+        background_tasks.add_task(
+            send_email_verification_email,
             email=data.email,
-            username=data.username,
-            role=UserRole(data.role),
+            otp=otp.otp,
         )
 
-        await create_password(
-            db=db,
-            user_id=user.id,
-            password=data.password,
+        return RegisterResponse(
+            message="User registered successfully",
+            tokens=TokenResponse(
+                access_token=tokens.access_token,
+                refresh_token=tokens.refresh_token,
+            ),
         )
-
-        await create_profile(
-            db=db,
-            user_id=user.id,
-            first_name=data.first_name,
-            last_name=data.last_name,
-        )
-
-        await db.commit()
-        await db.refresh(user)
 
     except IntegrityError as e:
-        await db.rollback()
         raise handle_integrity_error(e)
+
     except ValueError as e:
-        await db.rollback()
         raise HTTPException(status_code=400, detail=str(e))
+    
 
-    return user.id
-
-async def register_admin_user(data: AdminCreate,user: User, db: AsyncSession):
+async def register_admin_user(data: AdminCreate, user: User, db: AsyncSession, background_tasks: BackgroundTasks) -> RegisterResponse:
     """
     Create a new ADMIN user.
     """
 
     try:
-        if user.role is not UserRole.ADMIN:
+        if user.role != UserRole.ADMIN:
             raise ValueError("Only admins can register new admin users")
-        
-        user = await create_user(
-            db=db,
-            email=data.email,
-            username=data.username,
-            role=UserRole.ADMIN,
-        )
+
+          # 🔒 Start transaction
+
+        #1️⃣ Create user
+        new_user = await create_user(
+                db=db,
+                email=data.email,
+                username=data.username,
+                role=UserRole.ADMIN,
+            )
+
+        # 2️⃣ Create password
         await create_password(
-            db=db,
-            user_id=user.id,
-            password=data.password,
-        )
+                db=db,
+                user_id=new_user.id,
+                password=data.password,
+            )
 
+        # 3️⃣ Create profile
         await create_profile(
-            db=db,
-            user_id=user.id,
-            first_name=data.first_name,
-            last_name=data.last_name,
-            phone_number=data.phone_number,
+                db=db,
+                user_id=new_user.id,
+                first_name=data.first_name,
+                last_name=data.last_name,
+                phone_number=data.phone_number,
+            )
+
+        # 4️⃣ Generate JWT refresh token
+        tokens: GenerateJWTResponse = generateJWT(new_user.id)
+
+        refresh_record = RefreshToken(
+                jti=tokens.jti,
+                token_hash=tokens.token_hash,
+                user_id=new_user.id,
+                expires_at=tokens.expires_at,
+            )
+
+        # 5️⃣ Generate email verification OTP
+        otp: EmailVerificationOTPResponse = create_email_verification_otp(str(new_user.id))
+
+        email_otp = EmailVerifyOTP(
+                otp_hash=_hash_token(otp.otp),
+                expires_at=otp.expires_at,
+                user_id=new_user.id,
+            )
+
+        # 6️⃣ Save records
+        db.add_all([refresh_record, email_otp])
+        await db.commit()
+
+        # 7️⃣ Send email AFTER commit
+        background_tasks.add_task(
+            send_email_verification_email,
+            email=data.email,
+            otp=otp.otp,
         )
 
-        await db.commit()
-        await db.refresh(user)
+        logger.info("New admin registered: %s", new_user.email)
+
+        return RegisterResponse(
+            message="Admin user registered successfully",
+            tokens=TokenResponse(
+                access_token=tokens.access_token,
+                refresh_token=tokens.refresh_token,
+            ),
+        )
 
     except IntegrityError as e:
-        await db.rollback()
         raise handle_integrity_error(e)
-    
-    logger.info("New admin registered: %s", user.email)
 
-    return user.id
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))

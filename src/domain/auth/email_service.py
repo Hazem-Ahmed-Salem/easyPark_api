@@ -61,3 +61,17 @@ async def send_email_verification_email(email: str, otp: str):
         email_to=email,
         body=body
     )
+    
+async def send_email_verification_success_email(email: str):
+
+    body = """
+    <h2>Email Verified Successfully</h2>
+    <p>Your email has been successfully verified.</p>
+    <p>Thank you for verifying your email address.</p>
+    """
+
+    await send_email(
+        subject="EasyPark Email Verified",
+        email_to=email,
+        body=body
+    )

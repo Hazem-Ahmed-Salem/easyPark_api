@@ -4,20 +4,25 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from fastapi import BackgroundTasks
 from sqlalchemy.ext.asyncio import AsyncSession
 from fastapi.security import HTTPBearer
-from src import db
-from src.core.security import create_email_verification_otp
 from src.db.session import get_db
-from src.domain.auth.email_service import send_email_verification_email
+from src.domain.auth.email_service import send_email_verification_email, send_email_verification_success_email
 from src.domain.auth.google_auth_service import verify_google_token
-from src.models.email_verification import EmailVerifyOTP
-from src.models.refresh_token import RefreshToken
 from src.models.user import User
 from src.core.jwt import generateJWT
-from src.schemas.auth import  EmailVerificationOTPResponse, GenerateJWTResponse, LoginRequest, MessageResponse, RefreshRequest, TokenResponse, RegisterResponse, VerifyOTPRequest, VerifyOTPResponse
+from src.schemas.auth import  (
+    LoginRequest,
+    MessageResponse,
+    RefreshRequest,
+    TokenResponse,
+    RegisterResponse,
+    VerifyEmailVerificationOTPRequest,
+    VerifyPasswordResetOTPRequest,
+    VerifyOTPResponse
+    )
 from src.schemas.google import GoogleResponse, GoogleUser,GoogleToken
-from src.schemas.user import AdminCreate, ForgetPasswordRequest, ResetPasswordRequest, UserCreate, UserRead, UserRegisterRead
-from src.domain.auth.services.authentication_service import authenticate_user
-from src.domain.auth.services.registration_service import register_regular_user, register_admin_user
+from src.schemas.user import AdminCreate, ForgetPasswordRequest, ResetPasswordRequest, UserCreate, UserRead
+from src.domain.auth.services.authentication_service import authenticate_user, verify_email_verification_otp,request_email_verification_otp
+from src.domain.auth.services.registration_service import register_regular_user,register_admin_user
 from src.domain.auth.services.token_service import refresh_tokens, logout
 from src.domain.auth.services.password_reset_service import forget_password, reset_password, verify_password_reset_otp
 from src.domain.auth.dependencies.current_user import get_current_user
@@ -31,66 +36,21 @@ http_bearer = HTTPBearer()
 @router.post("/register", response_model=RegisterResponse, status_code=201)
 async def register(data: UserCreate,background_tasks: BackgroundTasks,db: AsyncSession = Depends(get_db)):
     """Register a new user account."""
-    user_id = await register_regular_user(data, db)
-    if user_id:
-        tokens:GenerateJWTResponse = generateJWT(user_id)
-        otp: EmailVerificationOTPResponse = create_email_verification_otp(str(user_id))
-        refresh_record = RefreshToken(
-            jti=tokens.jti,
-            token_hash=tokens.token_hash,
-            user_id=user_id,
-            expires_at=tokens.expires_at,
-        )
-        email_otp = EmailVerifyOTP(
-            otp=otp.otp,
-            expires_at=otp.expires_at,
-            user_id=user_id,
-        )
-        db.add(refresh_record)
-        db.add(email_otp)
-        await db.commit()
-        
-        background_tasks.add_task(
-            send_email_verification_email,
-            email=data.email,
-            otp=otp.otp
-            )
-        return RegisterResponse(
-            message="User registered successfully",
-            user=UserRegisterRead(id=str(user_id)),
-            tokens=TokenResponse(
-                access_token=tokens.access_token,
-                refresh_token=tokens.refresh_token
-                ),
-        )
-    else:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Some error occurred after registration",
-        )
+    response:RegisterResponse = await register_regular_user(data,db,background_tasks)
+    return response
         
         
-# @router.post("/admin", response_model=RegisterResponse, status_code=201)
-# async def register_admin(
-#     data: AdminCreate,
-#     current_user: User = Depends(get_current_user),
-#     db: AsyncSession = Depends(get_db)
-#     ):
-#     """Register a new admin user."""
-#     user_id = await register_admin_user(data, current_user, db)
-#     if user_id:
-#         tokens:TokenResponse = generateJWT(user_id)
-#         return RegisterResponse(
-#             message="User registered successfully",
-#             user=UserRegisterRead(id=str(user_id)),
-#             tokens=tokens,
-#     )
-#     else:
-#         raise HTTPException(
-#             status_code=status.HTTP_400_BAD_REQUEST,
-#             detail="Some error occurred after registration",
-#         )    
-        
+@router.post("/register/admin", response_model=RegisterResponse, status_code=201)
+async def register_admin(
+    data: AdminCreate,
+    background_tasks:BackgroundTasks,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db)
+    ):
+    """Register a new admin user."""
+    response:RegisterResponse = await register_admin_user(data,current_user,db,background_tasks)
+    return response
+                
 
 @router.post("/login", response_model=TokenResponse)
 async def login(data: LoginRequest, db: AsyncSession = Depends(get_db)):
@@ -146,46 +106,79 @@ async def google_login(token_id:GoogleToken, db: AsyncSession = Depends(get_db))
         )
 
 
-@router.post("/forget-password", status_code=200, response_model=MessageResponse)
-async def request_forget_password(data: ForgetPasswordRequest, background_tasks: BackgroundTasks, db: AsyncSession = Depends(get_db)):
+@router.post("/password-reset/request", status_code=200, response_model=MessageResponse)
+async def password_reset_request_endpoint(data: ForgetPasswordRequest, background_tasks: BackgroundTasks, db: AsyncSession = Depends(get_db)):
     return MessageResponse(message=await forget_password(data, background_tasks, db))
 
-@router.post("/verify-otp", status_code=200, response_model=VerifyOTPResponse)
-async def request_verify_otp(data: VerifyOTPRequest, db: AsyncSession = Depends(get_db)):
+
+@router.post("/password-reset/verify", status_code=200, response_model=VerifyOTPResponse)
+async def password_reset_verify_endpoint(data: VerifyPasswordResetOTPRequest, db: AsyncSession = Depends(get_db)):
     token = await verify_password_reset_otp(data, db)
     return VerifyOTPResponse(token=token)
 
 
-@router.post("/reset-password", status_code=200,response_model=MessageResponse)
-async def request_reset_password(
+@router.post("/password-reset/confirm", status_code=200,response_model=MessageResponse)
+async def password_reset_confirm_endpoint(
     data: ResetPasswordRequest,
     background_tasks: BackgroundTasks,
     db: AsyncSession = Depends(get_db),
     token: str = Depends(http_bearer)
 ):
-    user_email:str = await reset_password(data,token ,background_tasks, db)
-    
-    return MessageResponse(message=f"Password has been successfully reset for user: {user_email}")
+    is_password_reseted:bool= await reset_password(data,token ,background_tasks, db)
+    if is_password_reseted:
+        return MessageResponse(message="Password has been successfully reset")
+    else:
+        return MessageResponse(message="Password hasn't been reseted something went wrong ")
 
 
-# async def request_email_verify_otp(
-#     current_user: User = Depends(get_current_user),
-#     background_tasks: BackgroundTasks = Depends(),
-#     db: AsyncSession = Depends(get_db)
-# ):
-#     otp: EmailVerificationOTPResponse = create_email_verification_otp(str(current_user.id))
-#     email_otp = EmailVerifyOTP(
-#         otp=otp.otp,
-#         expires_at=otp.expires_at,
-#         user_id=current_user.id,
-#     )
-#     db.add(email_otp)
-#     await db.commit()
+@router.post("/email-verification/request",status_code=200,response_model=MessageResponse)
+async def email_verification_request_endpoint(
+    background_tasks: BackgroundTasks,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+
+    if current_user.is_verified:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="User is already verified",
+        )
     
-#     background_tasks.add_task(
-#         send_email_verification_email,
-#         email=current_user.email,
-#         otp=otp.otp
-#         )
-    
-#     return MessageResponse(message="Email verification OTP sent successfully")
+    otp: str = await request_email_verification_otp(current_user, db)
+    # Send email after transaction
+    background_tasks.add_task(
+        send_email_verification_email,
+        email=current_user.email,
+        otp=otp,
+    )
+
+    return MessageResponse(
+        message="Email verification OTP has been sent to your email address"
+    )
+
+
+@router.post("/email-verification/verify", status_code=200, response_model=MessageResponse,)
+async def email_verification_verify_endpoint(
+    data: VerifyEmailVerificationOTPRequest,
+    background_tasks: BackgroundTasks,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    if current_user.is_verified:
+        raise HTTPException(400, "Email already verified")
+
+    verified = await verify_email_verification_otp(data, current_user, db)
+
+    if not verified:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Invalid or expired OTP",
+        )
+
+    background_tasks.add_task(
+        send_email_verification_success_email,
+        email=current_user.email,
+    )
+
+    return MessageResponse(message="Email successfully verified")
+

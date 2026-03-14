@@ -2,7 +2,9 @@ import bcrypt
 from fastapi.security import OAuth2PasswordBearer
 from src.core.config import settings
 from src.core import jwt
+from sqlalchemy.ext.asyncio import AsyncSession
 from src.core.jwt import decode_token
+from src.models.email_verification import EmailVerifyOTP
 from src.schemas.auth import EmailVerificationOTPResponse, PasswordResetOTPResponse
 import secrets
 

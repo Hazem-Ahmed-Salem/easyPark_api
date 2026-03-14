@@ -3,7 +3,7 @@
 import datetime
 
 from pydantic import BaseModel, EmailStr, Field
-from src.schemas.user import UserRead, UserRegisterRead
+
 
 class LoginRequest(BaseModel):
     """Schema for the login endpoint."""
@@ -39,9 +39,13 @@ class EmailVerificationOTPResponse(BaseModel):
     expires_at: datetime.datetime
     otp_type: str = "email_verification_otp"
 
-class VerifyOTPRequest(BaseModel):
+class VerifyPasswordResetOTPRequest(BaseModel):
     """Schema for OTP verification."""
     email: EmailStr
+    otp: str = Field(..., min_length=6, max_length=6)
+
+class VerifyEmailVerificationOTPRequest(BaseModel):
+    """Schema for OTP verification."""
     otp: str = Field(..., min_length=6, max_length=6)
 
 
@@ -57,7 +61,6 @@ class MessageResponse(BaseModel):
 class RegisterResponse(BaseModel):
     """Schema for user registration response."""
     message: str = "User registered successfully"
-    user: UserRegisterRead
     tokens: TokenResponse
     
 class VerifyOTPResponse(BaseModel):

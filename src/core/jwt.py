@@ -83,7 +83,7 @@ def decode_token(token: str, *, expected_type: str = "access") -> dict:
     return payload
 
 
-def create_password_reset_token(user_id: str) -> tuple[str, datetime]:
+def create_password_reset_token(user_id: str,email:str) -> tuple[str, datetime]:
     """
     Create a password reset token.
     """
@@ -92,6 +92,7 @@ def create_password_reset_token(user_id: str) -> tuple[str, datetime]:
     expire = now + expires_delta
     payload = {
         "sub": user_id,
+        "email":email,
         "type": "password_reset",
         "iat": now,
         "exp": expire,

@@ -18,7 +18,7 @@ class PasswordResetOTP(SQLModel, table=True):
 
     user_id: uuid.UUID = Field(foreign_key="users.id",nullable=False,index=True)
 
-    otp: str = Field(unique=True, nullable=False)
+    otp_hash: str = Field(unique=True, nullable=False)
 
     expires_at: datetime = Field(
         sa_column=Column(DateTime(timezone=True), nullable=False),

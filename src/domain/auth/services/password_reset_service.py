@@ -9,7 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from src.core.security import create_password_reset_otp
 from src.models.user import User, Password
 from src.models.password_reset import PasswordResetOTP,PasswordResetToken
-from src.schemas.auth import PasswordResetOTPResponse, VerifyOTPRequest
+from src.schemas.auth import PasswordResetOTPResponse, VerifyPasswordResetOTPRequest
 from src.schemas.user import  ForgetPasswordRequest, ResetPasswordRequest
 from src.core.security import hash
 from sqlalchemy.orm import selectinload
@@ -35,7 +35,7 @@ async def forget_password(data: ForgetPasswordRequest,background_tasks: Backgrou
                 password_reset_otp: PasswordResetOTPResponse = create_password_reset_otp(str(user.id))
                 otp_record = PasswordResetOTP(
                     user_id=user.id,
-                    otp=_hash_token(password_reset_otp.otp),
+                    otp_hash=_hash_token(password_reset_otp.otp),
                     expires_at=password_reset_otp.expires_at,
                 )
                 db.add(otp_record)
@@ -62,13 +62,13 @@ async def forget_password(data: ForgetPasswordRequest,background_tasks: Backgrou
         logger.info("Password reset requested for email: %s", data.email)
         return "If an account with that email exists, a password reset OTP has been sent."
 
-async def verify_password_reset_otp(data: VerifyOTPRequest, db: AsyncSession) -> str:
+async def verify_password_reset_otp(data: VerifyPasswordResetOTPRequest, db: AsyncSession) -> str:
     otp_hash = _hash_token(data.otp)
     otp_record = await db.execute(
         select(PasswordResetOTP)
         .where(
             PasswordResetOTP.user.has(email=data.email),
-            PasswordResetOTP.otp == otp_hash,
+            PasswordResetOTP.otp_hash == otp_hash,
             PasswordResetOTP.expires_at > datetime.now(timezone.utc),
         )
     )
@@ -80,7 +80,7 @@ async def verify_password_reset_otp(data: VerifyOTPRequest, db: AsyncSession) ->
             detail="Invalid or expired OTP",
         )
     else:
-        token, expire = create_password_reset_token(str(otp_record.user_id))
+        token, expire = create_password_reset_token(str(otp_record.user_id),data.email)
         pasword_token = PasswordResetToken(
             user_id=otp_record.user_id,
             token=_hash_token(token),
@@ -93,7 +93,8 @@ async def verify_password_reset_otp(data: VerifyOTPRequest, db: AsyncSession) ->
     logger.info("OTP verified for email: %s", data.email)
     return token
 
-async def reset_password(data:ResetPasswordRequest,token:str, background_tasks: BackgroundTasks, db: AsyncSession) -> str:
+
+async def reset_password(data:ResetPasswordRequest,token:str, background_tasks: BackgroundTasks, db: AsyncSession) -> bool:
     try: 
         payload = decode_token(token.credentials, expected_type="password_reset")
     except TokenError as e:
@@ -108,8 +109,8 @@ async def reset_password(data:ResetPasswordRequest,token:str, background_tasks: 
         .where(PasswordResetToken.token == _hash_token(token.credentials),
                PasswordResetToken.expires_at > datetime.now(timezone.utc),
                PasswordResetToken.user_id == user_id,
-               PasswordResetToken.user.has(email=data.email))
                )
+            )
     token_record = token_record.scalar_one_or_none()
     if not token_record:
         logger.error("Invalid or expired password reset token used")
@@ -122,8 +123,7 @@ async def reset_password(data:ResetPasswordRequest,token:str, background_tasks: 
 
     await db.execute(
         update(Password)
-        .where(Password.user_id == user_id,
-               Password.user.has(email=data.email))
+        .where(Password.user_id == user_id)
         .values(hashed_password=new_hashed_password)
     )
     await db.execute(
@@ -135,11 +135,11 @@ async def reset_password(data:ResetPasswordRequest,token:str, background_tasks: 
     time = datetime.now(timezone.utc)
     background_tasks.add_task(
             send_password_reset_email,
-            data.email,
+            payload["email"],
             time.strftime("%Y-%m-%d %H:%M:%S UTC")
             )
 
 
     logger.info("Password reset successful for user_id: %s", user_id)
-    return data.email
+    return True
 
