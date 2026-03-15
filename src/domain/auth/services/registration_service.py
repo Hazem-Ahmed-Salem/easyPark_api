@@ -139,13 +139,6 @@ async def register_regular_user(
 
         # 🔓 Transaction commits automatically here
 
-        # 7️⃣ Send email AFTER commit
-        background_tasks.add_task(
-            send_email_verification_email,
-            email=data.email,
-            otp=otp.otp,
-        )
-
         return RegisterResponse(
             message="User registered successfully",
             tokens=TokenResponse(

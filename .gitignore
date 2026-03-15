@@ -11,4 +11,5 @@ src/create_admin.py
 backuppy.txt
 # Virtual environments
 .venv
+.env
 easypark.db
