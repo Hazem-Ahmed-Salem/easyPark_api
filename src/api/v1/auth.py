@@ -81,7 +81,7 @@ async def me(current_user:User = Depends(get_current_user)):
     return current_user
 
 
-@router.post("/google", response_model=GoogleResponse, status_code=200)
+@router.post("/google", response_model=TokenResponse, status_code=200)
 async def google_login(token_id:GoogleToken, db: AsyncSession = Depends(get_db)):
     """Google OAuth login (to be implemented)."""
     google_user: GoogleUser = verify_google_token(token_id.token)
@@ -95,10 +95,7 @@ async def google_login(token_id:GoogleToken, db: AsyncSession = Depends(get_db))
     )
     if user_id:
         tokens:TokenResponse = generateJWT(user_id)
-        return GoogleResponse(
-            user_id=str(user_id),
-            tokens=tokens,
-    )
+        return tokens
     else:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
