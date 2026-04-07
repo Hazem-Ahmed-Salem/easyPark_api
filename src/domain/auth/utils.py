@@ -1,9 +1,6 @@
-from fastapi import HTTPException
 import re
 import hashlib
-from datetime import datetime, timedelta
-from sqlalchemy import select, func
-from src.models.password_reset import PasswordResetOTP
+
 
 
 def _hash_token(raw_token: str) -> str:
@@ -32,21 +29,3 @@ def validate_password_strength(password: str) -> None:
         )
         
 
-
-async def check_otp_rate_limit(user_id, db):
-
-    window = datetime.utcnow() - timedelta(minutes=10)
-    result = await db.execute(
-        select(func.count())
-        .select_from(PasswordResetOTP)
-        .where(
-            PasswordResetOTP.user_id == user_id,
-            PasswordResetOTP.created_at >= window
-        )
-    )
-    count = result.scalar()
-    if count >= 3:
-        raise HTTPException(
-            status_code=429,
-            detail="Too many OTP requests. Try again later."
-        )

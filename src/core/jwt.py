@@ -5,24 +5,28 @@ from datetime import datetime, timedelta, timezone
 
 from jose import JWTError, jwt
 from src.domain.auth.utils import _hash_token
+from src.domain.redis.service import CacheService
 from src.schemas.auth import  GenerateJWTResponse, TokenResponse
 from src.core.config import settings
-
+from src.domain.redis.utils import version_key
 class TokenError(Exception):
     """Raised when a token is invalid, expired, or has the wrong type."""
 
 
 
-def create_access_token(user_id: str,) -> str:
+async def create_access_token(user_id: str,) -> str:
     """
     Create an access token.
     """
     expires_delta = timedelta(minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES)
     now = datetime.now(timezone.utc)
     expire = now + expires_delta
+    version = await CacheService.get(version_key(user_id))
+    version = int(version) if version else 0
     payload = {
         "sub": user_id,
         "type": "access",
+        "token_version": version,
         "iat": now,
         "exp": expire,
     }
@@ -48,9 +52,9 @@ def create_refresh_token(user_id: str) -> tuple[str, str, datetime]:
     token = jwt.encode(payload, settings.JWT_SECRET_KEY, algorithm=settings.JWT_ALGORITHM)
     return token, jti, expire
 
-def generateJWT(user_id: uuid.UUID) -> GenerateJWTResponse:
+async def generateJWT(user_id: uuid.UUID) -> GenerateJWTResponse:
     user_id_str = str(user_id)
-    access_token = create_access_token(user_id_str)
+    access_token = await create_access_token(user_id_str)
     refresh_token, jti, expire = create_refresh_token(user_id_str)
     return GenerateJWTResponse(
         access_token=access_token,

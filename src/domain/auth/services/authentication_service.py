@@ -1,28 +1,29 @@
 """Authentication business logic — register, login, refresh, logout."""
 
-from datetime import datetime,timezone, timedelta
 import logging
 from fastapi import HTTPException, status
-from sqlalchemy import select, update, delete
+from sqlalchemy import select, update
 from fastapi.security import HTTPBearer
 from sqlalchemy.ext.asyncio import AsyncSession
 from src.core.jwt import  create_access_token,  create_refresh_token
 from src.core.security import  create_email_verification_otp, verify_password
-from src.models.email_verification import EmailVerifyOTP
+import hmac
 from src.models.refresh_token import RefreshToken
 from src.models.user import User, Profile 
+from src.domain.redis.service import CacheService
+from src.domain.redis.utils import email_otp_key,email_cooldown_key
 from src.schemas.auth import( 
     TokenResponse,
     VerifyEmailVerificationOTPRequest,
     EmailVerificationOTPResponse,
     )
-
 from sqlalchemy.orm import selectinload
 from src.domain.auth.utils import (
     _hash_token,
     _is_phone_number,
     _is_valid_email,
 )
+from src.core.config import settings
 
 
 logger = logging.getLogger(__name__)
@@ -61,7 +62,7 @@ async def authenticate_user(email: str, password: str, db: AsyncSession) -> Toke
         )
 
     # Generate tokens
-    access_token = create_access_token(str(user.id))
+    access_token = await create_access_token(str(user.id))
     raw_refresh, jti, expire = create_refresh_token(str(user.id))
 
     # Store hashed refresh token
@@ -81,37 +82,36 @@ async def authenticate_user(email: str, password: str, db: AsyncSession) -> Toke
     )
 
 
-async def request_email_verification_otp(current_user:User, db:AsyncSession) -> str:
-    """Request a new email verification OTP for the current user."""
-    result = await db.execute(
-        select(EmailVerifyOTP)
-        .where(EmailVerifyOTP.user_id == current_user.id)
-    )
-    existing = result.scalar_one_or_none()
+async def request_email_verification_otp(user: User) -> str:
+    user_id = str(user.id)
 
-    # resend cooldown (example: 60 seconds)
-    if existing:
-        if existing.created_at > datetime.now(timezone.utc) - timedelta(seconds=60):
-            raise HTTPException(429, "Please wait before requesting another OTP")
+    otp_key = email_otp_key(user_id)
+    cooldown_key=email_cooldown_key(user_id)
 
-
-    otp: EmailVerificationOTPResponse = create_email_verification_otp(str(current_user.id))
-
-        # Remove old OTPs
-    await db.execute(
-        delete(EmailVerifyOTP)
-        .where(EmailVerifyOTP.user_id == current_user.id)
-    )
-
-        # Store new OTP
-    db.add(
-        EmailVerifyOTP(
-            otp_hash=_hash_token(otp.otp),
-            expires_at=otp.expires_at,
-            user_id=current_user.id,
+    # 1️⃣ Check cooldown
+    if await CacheService.exists(cooldown_key):
+        raise HTTPException(
+            status_code=429,
+            detail="Please wait before requesting another OTP"
         )
-        )
-    await db.commit()
+
+    # 2️⃣ Generate OTP
+    otp: EmailVerificationOTPResponse = create_email_verification_otp(user_id)
+
+    # 3️⃣ Store OTP in Redis (hashed)
+    await CacheService.set(
+        otp_key,
+        _hash_token(otp.otp),
+        ttl=settings.EMAIL_OTP_EXPIRY_SECONDS
+    )
+
+    # 4️⃣ Set cooldown
+    await CacheService.set(
+        cooldown_key,
+        "1",
+        ttl=settings.EMAIL_OTP_COOLDOWN
+    )
+
     return otp.otp
 
 async def verify_email_verification_otp(
@@ -120,49 +120,37 @@ async def verify_email_verification_otp(
     db: AsyncSession
 ) -> bool:
 
+    user_id = str(user.id)
+
+    otp_key = email_otp_key(user_id)
+
+    # 1️⃣ Get stored OTP hash
+    stored_hash = await CacheService.get(otp_key)
+
+    if not stored_hash:
+        return False  # expired or not found
+
+    # 3️⃣ Compare OTP
     otp_hash = _hash_token(data.otp)
 
-    result = await db.execute(
-        select(EmailVerifyOTP).where(
-            EmailVerifyOTP.user_id == user.id,
-            EmailVerifyOTP.expires_at > datetime.now(timezone.utc),
-            )
-    )
-        
-    otp_record = result.scalar_one_or_none()
-
-    if not otp_record :
+    # Timing Attack Prevention
+    if not hmac.compare_digest( stored_hash, otp_hash):
         return False
-    if otp_record.attempts >= 5:
-        await db.execute(
-            delete(EmailVerifyOTP)
-            .where(EmailVerifyOTP.user_id == user.id)
-        )
-        await db.commit()
-        raise HTTPException(429, "Too many failed attempts. Please request a new OTP.")
-    if otp_record.otp_hash != otp_hash:
-        await db.execute(
-            update(EmailVerifyOTP)
-            .where(EmailVerifyOTP.id == otp_record.id)
-            .values(attempts=EmailVerifyOTP.attempts + 1)
-        )
-        await db.commit()
-        return False
-    
 
+    # 4️⃣ SUCCESS
+
+    # mark user verified in DB
     await db.execute(
         update(User)
         .where(User.id == user.id)
         .values(is_verified=True)
     )
 
-    await db.execute(
-        delete(EmailVerifyOTP)
-        .where(EmailVerifyOTP.user_id == user.id)
-    )
     await db.commit()
+
+    # delete OTP (one-time use)
+    await CacheService.delete(otp_key)
 
     logger.info("Email has been verified: %s", user.email)
 
     return True
-

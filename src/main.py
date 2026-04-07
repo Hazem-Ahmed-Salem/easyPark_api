@@ -2,11 +2,12 @@
 
 import logging
 from contextlib import asynccontextmanager
-
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from src.api.v1.auth import router as auth_router
 from src.db.session import engine, create_db_and_tables
+from src.core.redis import redis_client
+
 
 logging.basicConfig(
     level=logging.INFO,
@@ -18,9 +19,12 @@ logging.basicConfig(
 async def lifespan(app: FastAPI):
     """Startup / shutdown lifecycle."""
     await create_db_and_tables()
+    await redis_client.ping()
     yield
     # Dispose connection pool on shutdown
     await engine.dispose()
+    await redis_client.close()
+
 
 
 app = FastAPI(

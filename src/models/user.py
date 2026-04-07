@@ -5,7 +5,6 @@ from enum import Enum
 from datetime import datetime, timezone
 from sqlmodel import Field, SQLModel,Relationship,DateTime
 from sqlalchemy import Column
-from src.models.password_reset import PasswordResetToken, PasswordResetOTP
 
 
 class UserRole(str, Enum):
@@ -68,20 +67,6 @@ class User(SQLModel, table=True):
         back_populates="user",
         cascade_delete= True
         )
-    
-    password_reset_otps: list["PasswordResetOTP"] = Relationship(
-        back_populates="user",
-        cascade_delete= True
-    )
-    password_reset_tokens: list["PasswordResetToken"] = Relationship(
-        back_populates="user",
-        cascade_delete= True
-    )
-    
-    email_verify_otps: list["EmailVerifyOTP"] = Relationship(
-        back_populates="user",
-        cascade_delete= True
-    )
 
 
     def __repr__(self) -> str:

@@ -63,7 +63,7 @@ async def refresh_tokens(raw_refresh_token: str, db: AsyncSession) -> TokenRespo
 
     # ── Rotate ──────────────────────────────────────────────
     # Issue new pair
-    new_access = create_access_token(user_id)
+    new_access = await create_access_token(user_id)
     new_raw_refresh, new_jti, expire = create_refresh_token(user_id)
 
     new_record = RefreshToken(

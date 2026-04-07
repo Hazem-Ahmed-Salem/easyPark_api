@@ -2,9 +2,6 @@ import bcrypt
 from fastapi.security import OAuth2PasswordBearer
 from src.core.config import settings
 from src.core import jwt
-from sqlalchemy.ext.asyncio import AsyncSession
-from src.core.jwt import decode_token
-from src.models.email_verification import EmailVerifyOTP
 from src.schemas.auth import EmailVerificationOTPResponse, PasswordResetOTPResponse
 import secrets
 
@@ -41,7 +38,7 @@ def create_password_reset_otp(user_id: str):
 def create_email_verification_otp(user_id: str):
     """Create an email verification OTP for the given user."""
     otp = str(secrets.randbelow(1000000)).zfill(6)
-    expires_at = jwt.datetime.now(jwt.timezone.utc) + jwt.timedelta(minutes=settings.EMAIL_OTP_EXPIRY_MINUTES)
+    expires_at = jwt.datetime.now(jwt.timezone.utc) + jwt.timedelta(minutes=settings.EMAIL_OTP_EXPIRY_SECONDS)
     return EmailVerificationOTPResponse(
         otp=otp,
         expires_at=expires_at,

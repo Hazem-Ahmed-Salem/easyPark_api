@@ -68,3 +68,4 @@ class VerifyOTPResponse(BaseModel):
     message: str = "OTP verified successfully"
     token: str
     token_type: str = "PasswordReset"
+

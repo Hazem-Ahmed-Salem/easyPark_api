@@ -1,6 +1,6 @@
 """Authentication API routes — v1."""
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Request,status
 from fastapi import BackgroundTasks
 from sqlalchemy.ext.asyncio import AsyncSession
 from fastapi.security import HTTPBearer
@@ -9,6 +9,7 @@ from src.domain.auth.email_service import send_email_verification_email, send_em
 from src.domain.auth.google_auth_service import verify_google_token
 from src.models.user import User
 from src.core.jwt import generateJWT
+from src.core.rate_limiting import rate_limit
 from src.schemas.auth import  (
     LoginRequest,
     MessageResponse,
@@ -94,7 +95,7 @@ async def google_login(token_id:GoogleToken, db: AsyncSession = Depends(get_db))
         is_verified= google_user.email_verified
     )
     if user_id:
-        tokens:TokenResponse = generateJWT(user_id)
+        tokens:TokenResponse = await generateJWT(user_id)
         return tokens
     else:
         raise HTTPException(
@@ -105,7 +106,7 @@ async def google_login(token_id:GoogleToken, db: AsyncSession = Depends(get_db))
 
 @router.post("/password-reset/request", status_code=200, response_model=MessageResponse)
 async def password_reset_request_endpoint(data: ForgetPasswordRequest, background_tasks: BackgroundTasks, db: AsyncSession = Depends(get_db)):
-    return MessageResponse(message=await forget_password(data, background_tasks, db))
+    return MessageResponse(message=await forget_password(data,background_tasks ,db))
 
 
 @router.post("/password-reset/verify", status_code=200, response_model=VerifyOTPResponse)
@@ -129,10 +130,11 @@ async def password_reset_confirm_endpoint(
 
 
 @router.post("/email-verification/request",status_code=200,response_model=MessageResponse)
+@rate_limit(limit=3, window=60)
 async def email_verification_request_endpoint(
+    request:Request,
     background_tasks: BackgroundTasks,
-    current_user: User = Depends(get_current_user),
-    db: AsyncSession = Depends(get_db),
+    current_user: UserRead = Depends(get_current_user),
 ):
 
     if current_user.is_verified:
@@ -141,7 +143,7 @@ async def email_verification_request_endpoint(
             detail="User is already verified",
         )
     
-    otp: str = await request_email_verification_otp(current_user, db)
+    otp: str = await request_email_verification_otp(current_user)
     # Send email after transaction
     background_tasks.add_task(
         send_email_verification_email,
@@ -154,8 +156,10 @@ async def email_verification_request_endpoint(
     )
 
 
-@router.post("/email-verification/verify", status_code=200, response_model=MessageResponse,)
+@router.post("/email-verification/verify", status_code=200, response_model=MessageResponse)
+@rate_limit(limit=3, window=60)
 async def email_verification_verify_endpoint(
+    request:Request,
     data: VerifyEmailVerificationOTPRequest,
     background_tasks: BackgroundTasks,
     current_user: User = Depends(get_current_user),

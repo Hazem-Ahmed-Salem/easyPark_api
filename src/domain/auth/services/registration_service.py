@@ -2,9 +2,10 @@ import logging
 import uuid
 from fastapi import BackgroundTasks, HTTPException
 from src.core.jwt import generateJWT
+from src.domain.auth.dependencies import current_user
 from src.domain.auth.email_service import send_email_verification_email
 from src.domain.auth.error import handle_integrity_error
-from src.models.email_verification import EmailVerifyOTP
+from src.domain.auth.services.authentication_service import request_email_verification_otp
 from src.models.refresh_token import RefreshToken
 from src.models.user import  UserRole
 from pydantic import EmailStr
@@ -116,7 +117,7 @@ async def register_regular_user(
             )
 
             # 4️⃣ Generate JWT refresh token
-            tokens: GenerateJWTResponse = generateJWT(user.id)
+            tokens: GenerateJWTResponse = await generateJWT(user.id)
 
             refresh_record = RefreshToken(
                 jti=tokens.jti,
@@ -124,18 +125,18 @@ async def register_regular_user(
                 user_id=user.id,
                 expires_at=tokens.expires_at,
             )
-
-            # 5️⃣ Generate email verification OTP
-            otp: EmailVerificationOTPResponse = create_email_verification_otp(str(user.id))
-
-            email_otp = EmailVerifyOTP(
-                otp_hash=_hash_token(otp.otp),
-                expires_at=otp.expires_at,
-                user_id=user.id,
+            
+            # 5️⃣ Generate email verification OTP and send email
+            otp: str = await request_email_verification_otp(user)
+            background_tasks.add_task(
+                send_email_verification_email,
+                email=user.email,
+                otp=otp,
             )
+            
 
             # 6️⃣ Save records
-            db.add_all([refresh_record, email_otp])
+            db.add(refresh_record)
 
         # 🔓 Transaction commits automatically here
 
@@ -190,7 +191,7 @@ async def register_admin_user(data: AdminCreate, user: User, db: AsyncSession, b
             )
 
         # 4️⃣ Generate JWT refresh token
-        tokens: GenerateJWTResponse = generateJWT(new_user.id)
+        tokens: GenerateJWTResponse = await generateJWT(new_user.id)
 
         refresh_record = RefreshToken(
                 jti=tokens.jti,
@@ -199,25 +200,18 @@ async def register_admin_user(data: AdminCreate, user: User, db: AsyncSession, b
                 expires_at=tokens.expires_at,
             )
 
-        # 5️⃣ Generate email verification OTP
-        otp: EmailVerificationOTPResponse = create_email_verification_otp(str(new_user.id))
 
-        email_otp = EmailVerifyOTP(
-                otp_hash=_hash_token(otp.otp),
-                expires_at=otp.expires_at,
-                user_id=new_user.id,
+        otp: str = await request_email_verification_otp(new_user)
+        background_tasks.add_task(
+                send_email_verification_email,
+                email=new_user.email,
+                otp=otp,
             )
 
         # 6️⃣ Save records
-        db.add_all([refresh_record, email_otp])
+        db.add(refresh_record)
         await db.commit()
 
-        # 7️⃣ Send email AFTER commit
-        background_tasks.add_task(
-            send_email_verification_email,
-            email=data.email,
-            otp=otp.otp,
-        )
 
         logger.info("New admin registered: %s", new_user.email)
 

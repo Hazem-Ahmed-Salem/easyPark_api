@@ -53,7 +53,7 @@ async def send_email_verification_email(email: str, otp: str):
     <h2>Email Verification</h2>
     <p>Your OTP code is:</p>
     <h1>{otp}</h1>
-    <p>This code will expire in {settings.EMAIL_OTP_EXPIRY_MINUTES} minutes.</p>
+    <p>This code will expire in {int(settings.EMAIL_OTP_EXPIRY_SECONDS/60)} minutes.</p>
     """
 
     await send_email(

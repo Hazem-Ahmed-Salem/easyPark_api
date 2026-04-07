@@ -26,7 +26,11 @@ class Settings(BaseSettings):
     @property
     def DATABASE_URL(self) -> str :
         return f"postgresql+asyncpg://{self.POSTGRES_USER}:{self.POSTGRES_PASSWORD}@{self.POSTGRES_HOST}:{self.POSTGRES_PORT}/{self.POSTGRES_DB}"
-
+    
+    # ── Redis ───────────────────────────────
+    REDIS_HOST: str
+    REDIS_PORT: int
+    
     # ── JWT ───────────────────────────────
     JWT_SECRET_KEY: str
     JWT_ALGORITHM: str
@@ -34,8 +38,8 @@ class Settings(BaseSettings):
     REFRESH_TOKEN_EXPIRE_DAYS: int
     PASSWORD_RESET_TOKEN_EXPIRE_MINUTES: int
     PASSWORD_RESET_OTP_EXPIRE_MINUTES: int
-    EMAIL_VERIFICATION_TOKEN_EXPIRE_HOURS: int
-    EMAIL_OTP_EXPIRY_MINUTES: int
+    # EMAIL_VERIFICATION_TOKEN_EXPIRE_HOURS: int
+    EMAIL_OTP_EXPIRY_SECONDS: int
     
     # ── Emails ───────────────────────────────
     MAIL_USERNAME: str   
@@ -48,7 +52,12 @@ class Settings(BaseSettings):
     MAIL_SSL_TLS: bool   
     USE_CREDENTIALS:bool 
     VALIDATE_CERTS:bool 
-
+    
+    # ── OTP ───────────────────────────────
+    EMAIL_OTP_COOLDOWN:int = 60
+    VERIFY_OTP_MAX_ATTEMPTS:int = 5
+    VERIFY_OTP_TTL:int = 60
+    
 
 @lru_cache
 def get_settings():
