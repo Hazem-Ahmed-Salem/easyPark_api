@@ -67,6 +67,34 @@ class User(SQLModel, table=True):
         back_populates="user",
         cascade_delete= True
         )
+    garages: list["Garage"] = Relationship(
+    back_populates="owner",
+    cascade_delete=True,
+    )
+    valet_assignments: list["GarageValet"] = Relationship(
+    back_populates="valet",
+    cascade_delete=True,
+    )
+    cars: list["Car"] = Relationship(
+    back_populates="owner",
+    cascade_delete=True,
+    )
+    parking_sessions: list["ParkingSession"] = Relationship(
+    back_populates="user",
+    cascade_delete=True,
+    )
+    subscriptions: list["Subscription"] = Relationship(
+    back_populates="user",
+    cascade_delete=True,
+    )
+    payments: list["Payment"] = Relationship(
+    back_populates="user",
+    cascade_delete=True,
+    )
+    wallet: "Wallet" = Relationship(
+    back_populates="user",
+    cascade_delete=True,
+    )
 
 
     def __repr__(self) -> str:
