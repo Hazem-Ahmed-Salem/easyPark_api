@@ -7,6 +7,10 @@ from typing import Optional, Any
 from datetime import datetime, timezone
 from sqlmodel import Field, Index, SQLModel, Relationship, DateTime
 from sqlalchemy import Column, Float, UniqueConstraint
+from geoalchemy2.elements import WKBElement
+from geoalchemy2.shape import from_shape, to_shape
+from shapely.geometry import Point
+from pydantic import ConfigDict
 
 
 # ──────────────────────────────────────────
@@ -34,6 +38,8 @@ class Garage(SQLModel, table=True):
     __table_args__ = (
     Index("idx_garage_location_gist", "location", postgresql_using="gist"),
 )
+    model_config = ConfigDict(arbitrary_types_allowed=True)
+
 
     id: uuid.UUID = Field(
         default_factory=uuid.uuid4,
@@ -48,7 +54,7 @@ class Garage(SQLModel, table=True):
         index=True,
     )
 
-    name: str = Field(max_length=255, nullable=False)
+    name: str = Field(max_length=255, nullable=False,unique=True,)
 
     phone_number: str | None = Field(
         default=None,
@@ -56,10 +62,11 @@ class Garage(SQLModel, table=True):
         min_length=11,
         max_length=15,
         nullable=True,
+        unique=True,
     )
 
     # Location — indexed for geo queries
-    location: Optional[Any] = Field(
+    location: WKBElement = Field(
     sa_column=Column(
         Geography(geometry_type="POINT", srid=4326),
         nullable=False,  
@@ -108,6 +115,13 @@ class Garage(SQLModel, table=True):
     parking_sessions: list["ParkingSession"] = Relationship(
     back_populates="garage",
     )
+    
+    def set_location(self, lat: float, lng: float):
+        self.location = from_shape(Point(lng, lat), srid=4326)
+
+    def get_lat_lng(self) -> tuple[float, float]:
+        point = to_shape(self.location)
+        return point.y, point.x
 
     def __repr__(self) -> str:
         return f"<Garage {self.name}>"

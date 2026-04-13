@@ -1,5 +1,5 @@
-# Python 3.14 base image
-FROM python:3.14-slim
+# Python 3.11 base image
+FROM python:3.11-slim
 
 # Install uv
 RUN pip install uv

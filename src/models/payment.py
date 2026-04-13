@@ -91,8 +91,8 @@ class Payment(SQLModel, table=True):
 
     # Relationships
     user: "User" = Relationship(back_populates="payments")
-    subscription: "Subscription | None" = Relationship(back_populates="payments")
-    parking_session: "ParkingSession | None" = Relationship(back_populates="payment")
+    subscription: "Subscription" = Relationship(back_populates="payments")
+    parking_session: "ParkingSession" = Relationship(back_populates="payment")
 
     def __repr__(self) -> str:
         return f"<Payment {self.provider_payment_id} - {self.status}>"

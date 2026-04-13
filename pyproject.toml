@@ -7,38 +7,30 @@ requires-python = ">=3.11"
 dependencies = [
     "fastapi",
     "uvicorn[standard]",
-
     # DB / ORM
     "sqlalchemy",
     "sqlmodel",
-
     # Migrations
     "alembic",
-
     # Drivers
     "asyncpg",
     "psycopg[binary]",
-
     # Geo
     "geoalchemy2",
     "shapely",
-
     # Config
     "pydantic-settings",
-
     # Auth / Security
     "bcrypt",
     "python-jose",
-
     # Email / External
     "fastapi-mail",
     "google-auth",
     "requests",
-
     # DB (dev/testing)
     "aiosqlite",
-
     # Cache
     "redis[asyncio]",
+    "python-multipart>=0.0.24",
 ]
 
