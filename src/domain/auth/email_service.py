@@ -36,7 +36,7 @@ async def send_password_reset_email(email: str, update_at: datetime.datetime):
     body = f"""
     <h2>Your Password has been Reset</h2>
     <p>The date and time of the reset is:</p>
-    <h3>{update_at}</h3>
+    <h3>{update_at.strftime("%Y-%m-%d %H:%M:%S UTC")}</h3>
     <p>This is to notify you that your password has been reset.</p>
     <p>if you did not request this change,please contact support immediately.</p>
     """
@@ -72,6 +72,22 @@ async def send_email_verification_success_email(email: str):
 
     await send_email(
         subject="EasyPark Email Verified",
+        email_to=email,
+        body=body
+    )
+    
+async def send_password_change_email(email: str, update_at: datetime.datetime):
+
+    body = f"""
+    <h2>Your Password has been Changed</h2>
+    <p>The date and time of the change is:</p>
+    <h3>{update_at.strftime("%Y-%m-%d %H:%M:%S UTC")}</h3>
+    <p>This is to notify you that your password has been changed.</p>
+    <p>if you did not request this change,please contact support immediately.</p>
+    """
+
+    await send_email(
+        subject="EasyPark Password Change",
         email_to=email,
         body=body
     )

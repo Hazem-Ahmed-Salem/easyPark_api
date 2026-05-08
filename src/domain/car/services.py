@@ -32,16 +32,16 @@ async def fetch_my_cars(
 
 async def add_car(
     car: CarAddRequest,
-    file: UploadFile,
+    file: UploadFile | None ,
     current_user: User,
     db: AsyncSession
 ):
     # ✅ Save file
     filename = f"{uuid.uuid4()}.jpg"
     file_path = os.path.join(UPLOAD_DIR, filename)
-
-    with open(file_path, "wb") as buffer:
-        buffer.write(await file.read())
+    if file:
+        with open(file_path, "wb") as buffer:
+            buffer.write(await file.read())
 
     try:
         plate = normalize_plate(car.plate)
@@ -56,7 +56,7 @@ async def add_car(
         color=car.color,
         plate=plate,
         plate_region=car.plate_region,
-        photo=file_path  # now it's a string path ✔️
+        photo=file_path if file else None  # now it's a string path ✔️
     )
     try:
         db.add(new_car)
@@ -78,9 +78,21 @@ async def update_car(
     current_user: User ,
     db: AsyncSession 
 ):
-    car = await db.get(Car, uuid.UUID(car_id))
+    try:
+        car_id = uuid.UUID(car_id)
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=f"{e}")
+
+    result = await db.execute(
+        select(Car)
+        .where(Car.id == car_id)
+    )
+    car = result.scalar_one_or_none()
     if not car:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Car not found")
+    if car.owner_id != current_user.id:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Not authorized to update this car")
+    
     filename = f"{car.id}.jpg"
     file_path = os.path.join(UPLOAD_DIR, filename)
 
@@ -113,6 +125,8 @@ async def delete_car(
     car = await db.get(Car, uuid.UUID(car_id))
     if not car:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Car not found")
+    if car.owner_id != current_user.id:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Not authorized to update this car")
     
     try:
         await db.delete(car)

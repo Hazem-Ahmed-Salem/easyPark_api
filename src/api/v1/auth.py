@@ -1,11 +1,13 @@
 """Authentication API routes — v1."""
 
+import datetime
+
 from fastapi import APIRouter, Depends, HTTPException, Request,status
 from fastapi import BackgroundTasks
 from sqlalchemy.ext.asyncio import AsyncSession
 from fastapi.security import HTTPBearer
 from src.db.session import get_db
-from src.domain.auth.email_service import send_email_verification_email, send_email_verification_success_email
+from src.domain.auth.email_service import send_email_verification_email, send_email_verification_success_email, send_password_change_email
 from src.domain.auth.google_auth_service import verify_google_token
 from src.models.user import User
 from src.core.jwt import generateJWT
@@ -25,7 +27,7 @@ from src.schemas.user import AdminCreate, ForgetPasswordRequest, ResetPasswordRe
 from src.domain.auth.services.authentication_service import authenticate_user, verify_email_verification_otp,request_email_verification_otp
 from src.domain.auth.services.registration_service import register_regular_user,register_admin_user
 from src.domain.auth.services.token_service import refresh_tokens, logout
-from src.domain.auth.services.password_reset_service import forget_password, reset_password, verify_password_reset_otp
+from src.domain.auth.services.password_reset_service import change_password, forget_password, reset_password, verify_password_reset_otp
 from src.domain.auth.dependencies.current_user import get_current_user
 from src.domain.auth.services.oauth_service import register_google_user 
 
@@ -92,7 +94,9 @@ async def google_login(token_id:GoogleToken, db: AsyncSession = Depends(get_db))
         first_name=google_user.given_name,
         last_name=google_user.family_name,
         provider_account_id=google_user.google_id,
-        is_verified= google_user.email_verified
+        is_verified= google_user.email_verified,
+        phone_number=token_id.phone_number,
+        role=token_id.role
     )
     if user_id:
         tokens:TokenResponse = await generateJWT(user_id)
@@ -102,6 +106,33 @@ async def google_login(token_id:GoogleToken, db: AsyncSession = Depends(get_db))
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Some error occurred after registration",
         )
+
+@router.put("/password-change", status_code=200, response_model=MessageResponse)
+async def password_change_endpoint(
+    current_password: str,
+    new_password: str,
+    background_tasks: BackgroundTasks,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    is_changed = await change_password(
+        user=current_user,
+        current_password=current_password,
+        new_password=new_password,
+        db=db
+    )
+    if not is_changed:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Something went wrong, password hasn't been changed",
+        )
+    background_tasks.add_task(
+        send_password_change_email,
+        email=current_user.email,
+        update_at=datetime.datetime.now()
+    )
+    
+    return MessageResponse(message="Password has been successfully changed")
 
 
 @router.post("/password-reset/request", status_code=200, response_model=MessageResponse)
@@ -182,4 +213,5 @@ async def email_verification_verify_endpoint(
     )
 
     return MessageResponse(message="Email successfully verified")
+
 

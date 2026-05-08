@@ -4,6 +4,7 @@ import logging
 import uuid
 from src.domain.auth.services.registration_service import create_profile, create_user
 from src.models.user import OAuthAccount, UserRole
+from src.domain.wallet.services import create_wallet_for_user
 from sqlalchemy import select
 from fastapi.security import HTTPBearer
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -36,6 +37,8 @@ async def register_google_user(
     last_name: str | None,
     provider_account_id: str,
     is_verified: bool | None,
+    phone_number:str,
+    role:str
 ) -> uuid.UUID:
     query = select(User).where(User.email == email) 
     result = await db.execute(query)
@@ -47,7 +50,7 @@ async def register_google_user(
             db=db,
             email=email,
             username=email.split("@")[0],
-            role=UserRole.DRIVER,
+            role=UserRole(role),
             is_verified=is_verified
         )
 
@@ -56,7 +59,7 @@ async def register_google_user(
             user_id=user.id,
             first_name=first_name,
             last_name=last_name,
-            phone_number=None,
+            phone_number=phone_number,
         )
         await create_oauth_account(
             user_id=user.id,
@@ -64,6 +67,7 @@ async def register_google_user(
             provider_account_id=provider_account_id,
             db=db   
         )
+        await create_wallet_for_user(db, user.id)
 
         await db.commit()
 

@@ -1,6 +1,7 @@
 """Parking session model."""
 
 import uuid
+from sqlalchemy import Enum as SAEnum
 from enum import Enum
 from datetime import datetime, timezone
 from sqlmodel import Field, SQLModel, Relationship, DateTime
@@ -13,12 +14,10 @@ class SessionStatus(str, Enum):
     CANCELED = "canceled"
 
 
-class PaymentStatus(str, Enum):
-    PENDING = "pending"
-    PAID = "paid"
-    REFUNDED = "refunded"
-    FAILED = "failed"
-
+class Type(str, Enum):
+    HOURLY = "hourly"
+    DAILY = "daily"
+    MONTHLY = "monthly"
 
 class ParkingSession(SQLModel, table=True):
     __tablename__ = "parking_sessions"
@@ -53,9 +52,12 @@ class ParkingSession(SQLModel, table=True):
         nullable=False,
     )
 
-    payment_status: PaymentStatus = Field(
-        default=PaymentStatus.PENDING,
-        nullable=False,
+    type: Type = Field(
+        sa_column=Column(
+            SAEnum(Type, name="session_type"),  # 👈 IMPORTANT
+            nullable=False,
+            default=Type.HOURLY
+        )
     )
 
     start_time: datetime = Field(
@@ -67,9 +69,12 @@ class ParkingSession(SQLModel, table=True):
         sa_column=Column(DateTime(timezone=True), nullable=True),
     )
 
-    # Locked at session start, stored in piastres
+    # Locked at session start, stored in EGP
     total_price: int | None = Field(default=None, nullable=True)
-
+    upfront: int| None = Field(default=0, nullable=True)
+    remaining_price: int | None = Field(default=None, nullable=True)
+    refund_amount: int | None = Field(default=None, nullable=True)
+    
     created_at: datetime = Field(
         default_factory=lambda: datetime.now(timezone.utc),
         sa_column=Column(DateTime(timezone=True), nullable=False),
@@ -88,7 +93,7 @@ class ParkingSession(SQLModel, table=True):
     user: "User" = Relationship(back_populates="parking_sessions")
     garage: "Garage" = Relationship(back_populates="parking_sessions")
     car: "Car" = Relationship(back_populates="parking_sessions")
-    payment: "Payment" = Relationship(back_populates="parking_session")
+    payment: list["Payment"] = Relationship(back_populates="parking_session")
 
     def __repr__(self) -> str:
-        return f"<ParkingSession user={self.user_id} garage={self.garage_id}>"
+        return f"<ParkingSession user={self.user_id} garage={self.garage_id} type={self.type} status={self.status}>"

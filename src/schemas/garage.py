@@ -1,15 +1,19 @@
 from pydantic import BaseModel, Field
 import uuid
 
+from src.models.garage import PricingType
+
 
 class GarageOut(BaseModel):
     id: uuid.UUID
     name: str
-    latitude: float
-    longitude: float
+    lat: float
+    lng: float
     max_spots: int
     has_valet: bool
     phone_number: str | None = None
+    freespace:int
+    occupancy: float | None = None  # New field for occupancy prediction
 
     class Config:
         from_attributes = True
@@ -23,15 +27,28 @@ class GarageCreate(BaseModel):
     phone_number: str | None = None
     has_valet: bool = False
 
-class GarageMapOut(BaseModel):
+class GaragePriceOut(BaseModel):
     id: uuid.UUID
-    name: str
-    latitude: float
-    longitude: float
-    phone_number: str | None = None
-    max_spots: int
-    has_valet: bool
-    #free_spots: int = Field(..., ge=0)
+    pricing_type:PricingType
+    max_cap: int
     
     class Config:
         from_attributes = True
+
+
+class GarageMapOut(BaseModel):
+    id: uuid.UUID
+    name: str
+    lat: float
+    lng: float
+    phone_number: str | None = None
+    max_spots: int
+    has_valet: bool
+    
+    
+    class Config:
+        from_attributes = True
+
+
+class GarageWithPricesOut(GarageOut):
+    pricing: list[GaragePriceOut] = Field(default_factory=list)

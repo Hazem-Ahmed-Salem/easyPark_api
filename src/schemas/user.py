@@ -12,7 +12,7 @@ class UserCreate(BaseModel):
     username: str | None = Field(None, min_length=3, max_length=50)
     first_name: str = Field(..., max_length=255)
     last_name: str = Field(..., max_length=255)
-    # phone_number: str = Field(..., max_length=15,min_length=11)
+    phone_number: str = Field(..., max_length=15,min_length=11)
     role: str = Field(..., max_length=255)
     
 class AdminCreate(BaseModel):
@@ -37,6 +37,7 @@ class UserRead(BaseModel):
     id: uuid.UUID
     email: str
     username: str | None
+    national_id:str | None
     is_active: bool
     is_verified: bool
     role: str

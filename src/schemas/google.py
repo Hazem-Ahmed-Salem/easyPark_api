@@ -10,6 +10,8 @@ class GoogleResponse(BaseModel):
 class GoogleToken(BaseModel):
     """Schema for Google OAuth token exchange."""
     token: str
+    role:str
+    phone_number: str
 
 class GoogleUser(BaseModel):
     """Schema for user info returned by Google."""

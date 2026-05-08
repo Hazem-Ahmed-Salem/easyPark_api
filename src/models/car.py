@@ -46,7 +46,10 @@ class Car(SQLModel, table=True):
         index=True,
         nullable=False,
     )
-
+    name:str | None = Field(
+        default="car",
+        nullable=True,
+    )
     owner_id: uuid.UUID = Field(
         foreign_key="users.id",
         nullable=False,

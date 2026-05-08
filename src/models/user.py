@@ -95,6 +95,10 @@ class User(SQLModel, table=True):
     back_populates="user",
     cascade_delete=True,
     )
+    credit_cards: list["CreditCard"] = Relationship(
+    back_populates="user",
+    cascade_delete=True,
+    )
 
 
     def __repr__(self) -> str:

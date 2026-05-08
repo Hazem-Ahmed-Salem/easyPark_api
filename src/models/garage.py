@@ -72,12 +72,6 @@ class Garage(SQLModel, table=True):
         nullable=False,  
     )
 )
-    # latitude: float = Field(
-    #     sa_column=Column(Float, nullable=False, index=True)
-    # )
-    # longitude: float = Field(
-    #     sa_column=Column(Float, nullable=False, index=True)
-    # )
     
     max_spots: int = Field(nullable=False, gt=0)
 

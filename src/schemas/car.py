@@ -35,3 +35,8 @@ class CarResponse(BaseModel):
     photo: str | None = None
     created_at: datetime
     updated_at: datetime
+    
+    model_config = {"from_attributes": True}
+    
+class CarSessionRequest(BaseModel):
+    car_id: str = Field(..., description="ID of the car to start a parking session with")

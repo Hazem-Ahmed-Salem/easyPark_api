@@ -8,7 +8,7 @@ from fastapi import HTTPException, status,BackgroundTasks
 from sqlalchemy import select, update,delete
 from fastapi.security import HTTPBearer
 from sqlalchemy.ext.asyncio import AsyncSession
-from src.core.security import create_password_reset_otp
+from src.core.security import create_password_reset_otp, verify_password
 from src.models.refresh_token import RefreshToken
 from src.models.user import User, Password
 from src.schemas.auth import PasswordResetOTPResponse, VerifyPasswordResetOTPRequest
@@ -221,9 +221,55 @@ async def reset_password(
     background_tasks.add_task(
         send_password_reset_email,
         email,
-        time_now.strftime("%Y-%m-%d %H:%M:%S UTC")
+        time_now
     )
 
     logger.info("Password reset successful for user_id: %s", user_id)
+
+    return True
+
+
+async def change_password(
+    user: User,
+    current_password: str,
+    new_password: str,
+    db: AsyncSession
+) -> bool:
+    
+    password = await db.execute(
+        select(Password)
+        .where(Password.user_id == user.id)
+    )
+    password = password.scalar_one_or_none()
+    
+    if not password:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="User does not have a password set (OAuth user)",
+        )
+
+    if not verify_password(current_password, password.hashed_password):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Current password is incorrect",
+        )
+
+    new_hashed_password = hash(new_password)
+
+    await db.execute(
+        update(Password)
+        .where(Password.user_id == user.id)
+        .values(hashed_password=new_hashed_password)
+    )
+    await db.execute(
+        delete(RefreshToken)
+        .where(RefreshToken.user_id == user.id)
+    )
+    await db.commit()
+
+    current_version = await CacheService.get(version_key(str(user.id)))
+    current_version = int(current_version) if current_version else 0
+    
+    await CacheService.set_always(version_key(str(user.id)), current_version + 1)
 
     return True
