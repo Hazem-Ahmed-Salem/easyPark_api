@@ -1,6 +1,7 @@
 import uuid
 from datetime import datetime
 from fastapi import Form
+from typing import Optional
 from pydantic import BaseModel, EmailStr, Field
 from src.models.car import EgyptianGovernorate
 
@@ -8,20 +9,19 @@ from src.models.car import EgyptianGovernorate
 class CarAddRequest:
     def __init__(
         self,
-        brand: str = Form(...),
-        model: str = Form(...),
-        year: int = Form(...),
-        color: str = Form(...),
-        plate: str = Form(...),
-        plate_region: str = Form(EgyptianGovernorate.CAIRO.value),
+        brand: Optional[str] = Form(None),
+        model: Optional[str] = Form(None),
+        year: Optional[int] = Form(None),
+        color: Optional[str] = Form(None),
+        plate: Optional[str] = Form(None),
+        plate_region: Optional[str] = Form(None),
     ):
         self.brand = brand
         self.model = model
         self.year = year
         self.color = color
         self.plate = plate
-        self.plate_region = plate_region
-        
+        self.plate_region = plate_region       
 
 class CarResponse(BaseModel):
     id: str

@@ -71,18 +71,36 @@ async def update_existing_profile(
     if data.phone_number is not None:
         profile.phone_number = data.phone_number
 
+    update_values = {}
+
     if data.username is not None:
-        current_user.username = data.username
+        update_values["username"] = data.username
 
     if data.national_id is not None:
-        current_user.national_id = data.national_id
+        update_values["national_id"] = data.national_id
 
     db.add(profile)
-    db.add(current_user)
+
+    if update_values:
+        await db.execute(
+            update(User)
+            .where(User.id == current_user.id)
+            .values(**update_values)
+        )
 
     await db.commit()
 
     await db.refresh(profile)
-    await db.refresh(current_user)
 
-    return await to_profile_response(current_user, profile, None, None)
+    result_user = await db.execute(
+        select(User).where(User.id == current_user.id)
+    )
+
+    updated_user = result_user.scalar_one()
+
+    return await to_profile_response(
+        updated_user,
+        profile,
+        None,
+        None
+    )

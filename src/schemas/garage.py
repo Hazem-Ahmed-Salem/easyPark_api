@@ -30,6 +30,7 @@ class GarageCreate(BaseModel):
 class GaragePriceOut(BaseModel):
     id: uuid.UUID
     pricing_type:PricingType
+    price:int
     max_cap: int
     
     class Config:

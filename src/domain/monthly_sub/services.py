@@ -53,13 +53,14 @@ async def subscribe_monthly_parking_session(
         select(ParkingSession).where(
             ParkingSession.car_id == car_id,
             ParkingSession.type == Type.MONTHLY,
-            ParkingSession.status == SessionStatus.ACTIVE
+            ParkingSession.status == SessionStatus.ACTIVE,
+            ParkingSession.garage_id ==garage_id,
         )
     )
     if existing_result.scalar_one_or_none():
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Car already has an active monthly subscription"
+            detail=f"Car already has an active monthly subscription for the same garage:{garage_id}"
         )
 
     # 4. Get pricing

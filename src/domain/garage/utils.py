@@ -1,4 +1,4 @@
-
+from fastapi import HTTPException
 from src.models.garage import Garage
 from src.schemas.garage import GarageOut, GarageWithPricesOut,GaragePriceOut
 from src.schemas.parking_session import GarageActiveSessionsOut
@@ -174,6 +174,7 @@ def build_garages_response_orm(
     return result
 
 async def retrieve_occupancy_prediction(ParkingLocation: str,date_time:datetime) -> dict:
+    now = datetime.now(ZoneInfo("Africa/Cairo"))
     if not date_time:
         now_egypt = datetime.now(ZoneInfo("Africa/Cairo"))
         day = now_egypt.strftime("%A")
@@ -182,7 +183,8 @@ async def retrieve_occupancy_prediction(ParkingLocation: str,date_time:datetime)
         now_egypt = date_time
         day = now_egypt.strftime("%A")
         is_special_day = 1 if day in ["Friday", "Saturday"] else 0
-
+    if now_egypt < now:
+        raise HTTPException(status_code=400, detail="Time Must be in the Future")
 
     payload = {
             "ParkingLocation": ParkingLocation,

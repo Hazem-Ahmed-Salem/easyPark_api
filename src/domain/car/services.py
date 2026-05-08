@@ -56,7 +56,7 @@ async def add_car(
         color=car.color,
         plate=plate,
         plate_region=car.plate_region,
-        photo=file_path if file else None  # now it's a string path ✔️
+        photo= f"/{file_path}" if file else None  # now it's a string path ✔️
     )
     try:
         db.add(new_car)
@@ -73,48 +73,87 @@ async def add_car(
 
 async def update_car(
     car_id: str,
-    data: CarAddRequest ,
-    car_image: UploadFile ,
-    current_user: User ,
-    db: AsyncSession 
+    data: CarAddRequest,
+    car_image: UploadFile | None,
+    current_user: User,
+    db: AsyncSession
 ):
     try:
         car_id = uuid.UUID(car_id)
     except ValueError as e:
-        raise HTTPException(status_code=400, detail=f"{e}")
+        raise HTTPException(
+            status_code=400,
+            detail=f"{e}"
+        )
 
     result = await db.execute(
         select(Car)
         .where(Car.id == car_id)
     )
-    car = result.scalar_one_or_none()
-    if not car:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Car not found")
-    if car.owner_id != current_user.id:
-        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Not authorized to update this car")
-    
-    filename = f"{car.id}.jpg"
-    file_path = os.path.join(UPLOAD_DIR, filename)
 
-    with open(file_path, "wb") as buffer:
-        buffer.write(await car_image.read())
-        
-    car.brand = data.brand
-    car.model = data.model
-    car.year = data.year
-    car.color = data.color
-    car.plate = normalize_plate(data.plate)
-    car.plate_region = data.plate_region
-    car.photo = filename if car_image else car.photo
+    car = result.scalar_one_or_none()
+
+    if not car:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Car not found"
+        )
+
+    if car.owner_id != current_user.id:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Not authorized to update this car"
+        )
+
+    # Update image only if provided
+    if car_image is not None:
+        filename = f"{car.id}.jpg"
+        file_path = os.path.join(UPLOAD_DIR, filename)
+
+        with open(file_path, "wb") as buffer:
+            buffer.write(await car_image.read())
+
+        car.photo = f"/uploads/cars/{filename}"
+
+    # Update only non-null fields
+    if data.brand is not None:
+        car.brand = data.brand
+
+    if data.model is not None:
+        car.model = data.model
+
+    if data.year is not None:
+        car.year = data.year
+
+    if data.color is not None:
+        car.color = data.color
+
+    if data.plate is not None:
+        car.plate = normalize_plate(data.plate)
+
+    if data.plate_region is not None:
+        car.plate_region = data.plate_region
+
     try:
         await db.commit()
         await db.refresh(car)
+
     except IntegrityError:
         await db.rollback()
-        raise HTTPException(status_code=400, detail="Car with this plate already exists.")
+
+        raise HTTPException(
+            status_code=400,
+            detail="Car with this plate already exists."
+        )
+
     except Exception as e:
         await db.rollback()
-        raise HTTPException(status_code=400, detail=str(e))
+
+        raise HTTPException(
+            status_code=400,
+            detail=str(e)
+        )
+
     return await to_car_response(car)
 
 async def delete_car(
