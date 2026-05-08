@@ -171,7 +171,7 @@
       <div class="upload-card">
         <div class="card-label">Default Image</div>
         <div class="default-preview">
-          <img src="{{ car_default_image_url | default('/static/images/car_default.jpg') }}"
+          <img src="{{ url_for('static', path='images/Mall of Tanta.jpg') }}"
                alt="Default car scene"
                id="carDefaultImg"
                onerror="this.style.display='none'"/>

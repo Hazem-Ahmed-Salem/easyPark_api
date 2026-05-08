@@ -334,10 +334,10 @@ status.textContent = 'Thinking…';
 showTyping();
 
 try {
-    const response = await fetch('/api/chat', {
+    const response = await fetch('/api/v1/chatbot/send_message', {
     method : 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body   : JSON.stringify({ message: text, history: chatHistory })
+    body   : JSON.stringify({ message: text})
     });
 
     if (!response.ok) throw new Error(`Server error: ${response.status}`);
@@ -351,8 +351,8 @@ try {
     */
 
     removeTyping();
-    appendMessage('bot', data.reply);
-    chatHistory.push({ role: 'assistant', content: data.reply });
+    appendMessage('bot', data.response);
+    chatHistory.push({ role: 'assistant', content: data.response });
 
     status.className   = 'status-text';
     status.textContent = '';
