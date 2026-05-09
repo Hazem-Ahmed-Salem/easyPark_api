@@ -93,76 +93,6 @@
 
   </script>
       
-<script>
-
-  async function tryLoadImage(imgElement, url) {
-
-    /*
-      ngrok images
-    */
-    if (url.includes("ngrok-free.dev")) {
-
-      const response = await fetch(url, {
-        headers: {
-          "ngrok-skip-browser-warning": "true"
-        }
-      });
-
-      if (!response.ok) {
-        throw new Error();
-      }
-
-      const type = response.headers.get("content-type") || "";
-
-      if (!type.startsWith("image/")) {
-        throw new Error("Not image");
-      }
-
-      const blob = await response.blob();
-
-      imgElement.src = URL.createObjectURL(blob);
-
-      return true;
-    }
-
-    /*
-      normal image loading
-    */
-    return new Promise((resolve, reject) => {
-
-      imgElement.onload = () => resolve(true);
-
-      imgElement.onerror = () => reject();
-
-      imgElement.src = url;
-    });
-  }
-
-  async function loadImageFallbacks(imgElement, urls) {
-
-    for (const url of urls) {
-
-      try {
-
-        await tryLoadImage(imgElement, url);
-
-        console.log("Loaded image:", url);
-
-        return;
-
-      } catch (err) {
-
-        console.warn("Failed image:", url);
-
-      }
-    }
-
-    imgElement.style.display = "none";
-
-    console.error("All image fallbacks failed");
-  }
-
-</script>
 
     </head>
 
@@ -554,7 +484,7 @@
   const scriptUrls = [
     "https://putrilaginous-unpetaled-franklyn.ngrok-free.dev/static/js/script.js",
     "https://uncommemorative-auxochromic-alyson.ngrok-free.dev/static/js/script.js",
-    {# "{{ url_for('static', path='js/script.js') }}" #}
+    "{{ url_for('static', path='js/script.js') }}"
   ];
 
   async function tryLoadScript(url) {
