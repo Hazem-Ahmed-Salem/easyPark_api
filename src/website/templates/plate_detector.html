@@ -6,25 +6,165 @@
   <title>AI Models Showcase</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@300;400;600;700&family=Montserrat:wght@300;400;500;600&display=swap" rel="stylesheet">
-  <link id="main-css" rel="stylesheet" href="https://putrilaginous-unpetaled-franklyn.ngrok-free.dev/static/css/styles.css">
+  <link id="main-css" rel="stylesheet">
   <script>
-    const cssFallbacks = [
-      "https://2putrilaginous-unpetaled-franklyn.ngrok-free.dev/static/css/styles.css",
-      "{{ url_for('static', path='css/styles.css') }}"
-    ];
 
-    let cssIndex = 0;
+        const cssUrls = [
+          "https://putrilaginous-unpetaled-franklyn.ngrok-free.dev/static/css/styles.css",
+          "https://uncommemorative-auxochromic-alyson.ngrok-free.dev/static/css/styles.css",
+          "{{ url_for('static', path='css/styles.css') }}"
+        ];
 
-    const css = document.getElementById("main-css");
+        const css = document.getElementById("main-css");
 
-    css.onerror = function () {
+        let cssIndex = 0;
 
-      if (cssIndex < cssFallbacks.length) {
-        this.href = cssFallbacks[cssIndex++];
-      }
-    };
+        async function tryLoadCSS(url) {
+
+          /*
+            ngrok URLs must be fetched manually
+          */
+          if (url.includes("ngrok-free.dev")) {
+
+            const response = await fetch(url, {
+              headers: {
+                "ngrok-skip-browser-warning": "true"
+              }
+            });
+
+            if (!response.ok) {
+              throw new Error();
+            }
+
+            const type = response.headers.get("content-type") || "";
+
+            if (!type.includes("text/css")) {
+              throw new Error("Not CSS");
+            }
+
+            const cssText = await response.text();
+
+            const style = document.createElement("style");
+
+            style.textContent = cssText;
+
+            document.head.appendChild(style);
+
+            return true;
+          }
+
+          /*
+            normal URLs use native link loading
+          */
+          return new Promise((resolve, reject) => {
+
+            css.onload = () => resolve(true);
+
+            css.onerror = () => reject();
+
+            css.href = url;
+          });
+        }
+
+        async function loadCSSFallbacks() {
+
+          while (cssIndex < cssUrls.length) {
+
+            try {
+
+              await tryLoadCSS(cssUrls[cssIndex]);
+
+              console.log("Loaded CSS:", cssUrls[cssIndex]);
+
+              return;
+
+            } catch (err) {
+
+              console.warn("Failed CSS:", cssUrls[cssIndex]);
+
+              cssIndex++;
+            }
+          }
+
+          console.error("All CSS fallbacks failed");
+        }
+
+        loadCSSFallbacks();
+
   </script>
-</head>
+      
+<script>
+
+  async function tryLoadImage(imgElement, url) {
+
+    /*
+      ngrok images
+    */
+    if (url.includes("ngrok-free.dev")) {
+
+      const response = await fetch(url, {
+        headers: {
+          "ngrok-skip-browser-warning": "true"
+        }
+      });
+
+      if (!response.ok) {
+        throw new Error();
+      }
+
+      const type = response.headers.get("content-type") || "";
+
+      if (!type.startsWith("image/")) {
+        throw new Error("Not image");
+      }
+
+      const blob = await response.blob();
+
+      imgElement.src = URL.createObjectURL(blob);
+
+      return true;
+    }
+
+    /*
+      normal image loading
+    */
+    return new Promise((resolve, reject) => {
+
+      imgElement.onload = () => resolve(true);
+
+      imgElement.onerror = () => reject();
+
+      imgElement.src = url;
+    });
+  }
+
+  async function loadImageFallbacks(imgElement, urls) {
+
+    for (const url of urls) {
+
+      try {
+
+        await tryLoadImage(imgElement, url);
+
+        console.log("Loaded image:", url);
+
+        return;
+
+      } catch (err) {
+
+        console.warn("Failed image:", url);
+
+      }
+    }
+
+    imgElement.style.display = "none";
+
+    console.error("All image fallbacks failed");
+  }
+
+</script>
+
+    </head>
 
 <body>
 
@@ -84,28 +224,21 @@
         <div class="card-label">Default Image</div>
         <div class="default-preview">
           {# FastAPI/Jinja2: serve a static default image #}
-          <img src="https://putrilaginous-unpetaled-franklyn.ngrok-free.dev/static/images/plate_default.webp"
-               alt="Default car image"
-               id="defaultImg"
-               onerror="this.onerror=null; this.src=`{{ url_for('static', path='images/plate_default.webp') }}`;"/>
+          <img
+              alt="Default car image"
+              id="defaultImg"
+            />
           <script>
-            const img1Fallbacks = [
-              "https://2putrilaginous-unpetaled-franklyn.ngrok-free.dev/static/images/plate_default.webp",
-              "{{ url_for('static', path='images/plate_default.webp') }}"
-            ];
 
-            let img1Index = 0;
+              loadImageFallbacks(
+                document.getElementById("defaultImg"),
+                [
+                  "https://putrilaginous-unpetaled-franklyn.ngrok-free.dev/static/images/plate_default.webp",
+                  "https://uncommemorative-auxochromic-alyson.ngrok-free.dev/static/images/plate_default.webp",
+                  "{{ url_for('static', path='images/plate_default.webp') }}"
+                ]
+              );
 
-            const img1 = document.getElementById("defaultImg");
-
-            img1.onerror = function () {
-
-              if (img1Index < img1Fallbacks.length) {
-                this.src = img1Fallbacks[img1Index++];
-              } else {
-                this.style.display = "none";
-              }
-            };
           </script>
           <svg style="position:relative;z-index:1" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#BFA765" stroke-width="1.5"><rect x="3" y="7" width="18" height="12" rx="1"/><path d="M7 7V5a1 1 0 011-1h8a1 1 0 011 1v2"/><line x1="8" y1="11" x2="16" y2="11"/><line x1="8" y1="14" x2="13" y2="14"/></svg>
           <span style="position:relative;z-index:1;font-size:10px;letter-spacing:0.15em;color:#666">plate_default.jpg</span>
@@ -208,29 +341,22 @@
       <div class="upload-card">
         <div class="card-label">Default Image</div>
         <div class="default-preview">
-          <img src="https://putrilaginous-unpetaled-franklyn.ngrok-free.dev/static/images/Mall of Tanta.jpg"
-               alt="Default car scene"
-               id="carDefaultImg"
-               onerror="this.onerror=null; this.src=`{{ url_for('static', path='images/Mall of Tanta.jpg') }}`;"/>
+          <img
+                  alt="Default car scene"
+                  id="carDefaultImg"
+                />
             <script>
-                const img2Fallbacks = [
-                  "https://2putrilaginous-unpetaled-franklyn.ngrok-free.dev/static/images/Mall of Tanta.jpg",
-                  "{{ url_for('static', path='images/Mall of Tanta.jpg') }}"
-                ];
 
-                let img2Index = 0;
+                loadImageFallbacks(
+                  document.getElementById("carDefaultImg"),
+                  [
+                    "https://putrilaginous-unpetaled-franklyn.ngrok-free.dev/static/images/Mall of Tanta.jpg",
+                    "https://uncommemorative-auxochromic-alyson.ngrok-free.dev/static/images/Mall of Tanta.jpg",
+                    "{{ url_for('static', path='images/Mall of Tanta.jpg') }}"
+                  ]
+                );
 
-                const img2 = document.getElementById("carDefaultImg");
-
-                img2.onerror = function () {
-
-                  if (img2Index < img2Fallbacks.length) {
-                    this.src = img2Fallbacks[img2Index++];
-                  } else {
-                    this.style.display = "none";
-                  }
-                };
-              </script>
+            </script>
           <svg style="position:relative;z-index:1" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#BFA765" stroke-width="1.5"><rect x="1" y="10" width="22" height="10" rx="2"/><path d="M5 10V7a2 2 0 012-2h10a2 2 0 012 2v3"/><circle cx="7" cy="20" r="1"/><circle cx="17" cy="20" r="1"/></svg>
           <span style="position:relative;z-index:1;font-size:10px;letter-spacing:0.15em;color:#666">car_default.jpg</span>
           <div class="preview-overlay">Pre-loaded · Ready</div>
@@ -392,45 +518,98 @@
   <div class="footer-text">3 Models &nbsp;·&nbsp; <span>Computer Vision &amp; NLP</span></div>
 </footer>
 
-{# <script
-  id="main-script"
-  src="https://sputrilaginous-unpetaled-franklyn.ngrok-free.dev/static/js/script.js">
-</script> #}
 
 <script>
+
   const scriptUrls = [
     "https://putrilaginous-unpetaled-franklyn.ngrok-free.dev/static/js/script.js",
-    "https://2putrilaginous-unpetaled-franklyn.ngrok-free.dev/static/js/script.js",
+    "https://uncommemorative-auxochromic-alyson.ngrok-free.dev/static/js/script.js",
     "{{ url_for('static', path='js/script.js') }}"
   ];
 
-  function loadScript(urls) {
+  async function tryLoadScript(url) {
 
-    if (!urls.length) {
-      console.error("All script fallbacks failed");
-      return;
+    /*
+      ngrok scripts
+    */
+    if (url.includes("ngrok-free.dev")) {
+
+      const response = await fetch(url, {
+        headers: {
+          "ngrok-skip-browser-warning": "true"
+        }
+      });
+
+      if (!response.ok) {
+        throw new Error();
+      }
+
+      const type = response.headers.get("content-type") || "";
+
+      if (
+        !type.includes("javascript") &&
+        !type.includes("text/javascript") &&
+        !type.includes("application/javascript")
+      ) {
+        throw new Error("Not JS");
+      }
+
+      const jsText = await response.text();
+
+      const script = document.createElement("script");
+
+      script.textContent = jsText;
+
+      document.body.appendChild(script);
+
+      return true;
     }
 
-    const script = document.createElement("script");
+    /*
+      normal script loading
+    */
+    return new Promise((resolve, reject) => {
 
-    script.src = urls[0];
+      const script = document.createElement("script");
 
-    script.defer = true;
+      script.src = url;
 
-    script.onload = () => {
-      console.log("Loaded script:", urls[0]);
-    };
+      script.defer = true;
 
-    script.onerror = () => {
-      console.warn("Failed script:", urls[0]);
+      script.onload = () => resolve(true);
 
-      loadScript(urls.slice(1));
-    };
+      script.onerror = () => reject();
 
-    document.body.appendChild(script);
+      document.body.appendChild(script);
+    });
   }
 
-  loadScript(scriptUrls);
+  async function loadScriptFallbacks(urls) {
+
+    for (const url of urls) {
+
+      try {
+
+        await tryLoadScript(url);
+
+        console.log("Loaded script:", url);
+
+        return;
+
+      } catch (err) {
+
+        console.warn("Failed script:", url);
+
+      }
+    }
+
+    console.error("All script fallbacks failed");
+  }
+
+  loadScriptFallbacks(scriptUrls);
+
 </script>
 </body>
 </html>
+
+
