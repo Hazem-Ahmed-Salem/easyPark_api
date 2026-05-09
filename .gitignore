@@ -13,3 +13,4 @@ backuppy.txt
 .venv
 uploads/
 easypark.db
+alembic
