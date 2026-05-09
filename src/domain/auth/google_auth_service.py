@@ -18,6 +18,7 @@ def verify_google_token(token: str) -> GoogleUser :
     except ValueError:
         raise HTTPException(status_code=401, detail="Invalid Google token")
 
+    print(f"============================================================\n{idinfo.get('picture')}")
     return GoogleUser(
         google_id=idinfo["sub"],
         email=idinfo["email"],

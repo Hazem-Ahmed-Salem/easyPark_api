@@ -72,6 +72,7 @@ async def create_profile(
     first_name: str | None,
     last_name: str | None,
     phone_number: str | None = None,
+    photo: str | None =None
 ) -> Profile:
 
     # 1. Check if user already has a profile
@@ -98,6 +99,8 @@ async def create_profile(
             profile.last_name = last_name.strip().lower()
         if phone_number:
             profile.phone_number = phone_number
+        if photo:
+            profile.profile_picture = photo
 
     else:
         # CREATE
@@ -106,6 +109,7 @@ async def create_profile(
             first_name=first_name.strip().lower() if first_name else None,
             last_name=last_name.strip().lower() if last_name else None,
             phone_number=phone_number,
+            profile_picture = photo
         )
         db.add(profile)
 

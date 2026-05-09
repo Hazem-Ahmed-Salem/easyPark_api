@@ -36,9 +36,10 @@ async def register_google_user(
     first_name: str | None,
     last_name: str | None,
     provider_account_id: str,
-    is_verified: bool | None,
     phone_number:str,
-    role:str
+    role:str,
+    is_verified: bool | None,
+    photo:str | None = None,
 ) -> uuid.UUID:
     query = select(User).where(User.email == email) 
     result = await db.execute(query)
@@ -60,6 +61,7 @@ async def register_google_user(
             first_name=first_name,
             last_name=last_name,
             phone_number=phone_number,
+            photo=photo,
         )
         await create_oauth_account(
             user_id=user.id,

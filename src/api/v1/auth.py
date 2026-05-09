@@ -96,6 +96,7 @@ async def google_login(token_id:GoogleToken, db: AsyncSession = Depends(get_db))
         provider_account_id=google_user.google_id,
         is_verified= google_user.email_verified,
         phone_number=token_id.phone_number,
+        photo=google_user.picture,
         role=token_id.role
     )
     if user_id:
