@@ -275,18 +275,21 @@ if (e.key === 'Enter' && !e.shiftKey) {
 }
 }
 
-function appendMessage(role, text) {
+function appendMessage(role, text, intent = null) {
 const window   = document.getElementById('chatWindow');
 const empty    = document.getElementById('chatEmpty');
 if (empty) empty.remove();
 
 const time = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+const intentTag = (role === 'bot' && intent)
+    ? ` &nbsp;·&nbsp; <span class="chat-intent">Intent: ${intent}</span>`
+    : '';
 
 const wrapper = document.createElement('div');
 wrapper.className = `chat-message ${role}`;
 wrapper.innerHTML = `
     <div class="chat-bubble">${text.replace(/\n/g, '<br>')}</div>
-    <div class="chat-meta">${role === 'user' ? 'You' : 'Assistant'} &nbsp;·&nbsp; ${time}</div>
+    <div class="chat-meta">${role === 'user' ? 'You' : 'Assistant'} &nbsp;·&nbsp; ${time}${intentTag}</div>
 `;
 window.appendChild(wrapper);
 window.scrollTop = window.scrollHeight;
@@ -343,16 +346,12 @@ try {
     if (!response.ok) throw new Error(`Server error: ${response.status}`);
 
     const data = await response.json();
-    /*
-    Expected response shape from FastAPI:
-    {
-        reply: "The assistant's response text"
-    }
-    */
+    const message = data.response;
+    const intent  = data.intent;
 
     removeTyping();
-    appendMessage('bot', data.response);
-    chatHistory.push({ role: 'assistant', content: data.response });
+    appendMessage('bot', message, intent);
+    chatHistory.push({ role: 'assistant', content: message });
 
     status.className   = 'status-text';
     status.textContent = '';

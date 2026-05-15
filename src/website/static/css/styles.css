@@ -10,7 +10,7 @@
     --white-dim:   #E8E8E8;
     --white-muted: #AAAAAA;
     --border:      rgba(191,167,101,0.18);
-    --shadow:      0 8px 40px rgba(0,0,0,0.6);
+    --shadow:      0 8px 40px rgba(0,0,0,06);
 }
 
 /* ── Reset ─────────────────────────────────── */
@@ -60,21 +60,43 @@ header {
 }
 
 .logo-mark {
-    width: 36px;
-    height: 36px;
-    border: 1.5px solid var(--gold);
-    transform: rotate(45deg);
+    --gold: #d4b56a;
+
+    width: 48px;
+    height: 48px;
     position: relative;
+    transform: rotate(45deg);
     flex-shrink: 0;
+
+    /* Outer diamond */
+    border: 2px solid var(--gold);
+    background: #050505;
+
+    /* Optional glow like the generated logo */
+    box-shadow:
+        0 0 8px rgba(212, 181, 106, 0.35),
+        0 0 18px rgba(212, 181, 106, 0.2);
 }
 
+/* Inner border diamond */
+.logo-mark::before {
+    content: '';
+    position: absolute;
+    inset: 7px;
+
+    border: 2px solid var(--gold);
+    background: #050505;
+}
+
+/* Center filled gold diamond */
 .logo-mark::after {
     content: '';
     position: absolute;
-    inset: 6px;
+    inset: 12px;
+
     background: var(--gold);
-    transform: rotate(0deg);
 }
+
 
 .logo-text {
     font-family: 'Cormorant Garamond', serif;
@@ -687,10 +709,10 @@ footer {
     font-size: 9px;
     letter-spacing: 0.25em;
     text-transform: uppercase;
-    color: #333;
+    color: #ffffff;
 }
 
-.footer-text span { color: var(--gold-dim); }
+.footer-text span { color: var(--gold); }
 /* ── Chatbot Panel ──────────────────────────── */
 .chat-window {
     min-height: 420px;
@@ -709,6 +731,8 @@ footer {
 .chat-window::-webkit-scrollbar { width: 4px; }
 .chat-window::-webkit-scrollbar-track { background: transparent; }
 .chat-window::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+
+
 
 .chat-empty {
     flex: 1;
@@ -784,7 +808,12 @@ footer {
     font-size: 9px;
     letter-spacing: 0.15em;
     text-transform: uppercase;
-    color: #3a3a3a;
+    color: #ffffff;
+}
+.chat-meta > .chat-intent {
+  color:var(--gold);
+  letter-spacing: 0.1em;
+  font-weight: 700;
 }
 
 /* Typing indicator */

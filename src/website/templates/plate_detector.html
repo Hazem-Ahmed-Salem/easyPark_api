@@ -6,6 +6,11 @@
   <title>AI Models Showcase</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@300;400;600;700&family=Montserrat:wght@300;400;500;600&display=swap" rel="stylesheet">
+  <link id="favicon-ico" rel="icon" type="image/x-icon">
+  <link id="favicon-32" rel="icon" type="image/png" sizes="32x32">
+  <link id="favicon-16" rel="icon" type="image/png" sizes="16x16">
+  <link id="apple-touch-icon" rel="apple-touch-icon">
+  <link id="manifest-file" rel="manifest">
   <link id="main-css" rel="stylesheet">
   <script>
 
@@ -92,7 +97,83 @@
         loadCSSFallbacks();
 
   </script>
-      
+     
+  <script>
+
+  const faviconSets = [
+
+    {
+      ico: "https://putrilaginous-unpetaled-franklyn.ngrok-free.dev/static/favicon/favicon.ico",
+      png32: "https://putrilaginous-unpetaled-franklyn.ngrok-free.dev/static/favicon/favicon-32x32.png",
+      png16: "https://putrilaginous-unpetaled-franklyn.ngrok-free.dev/static/favicon/favicon-16x16.png",
+      apple: "https://putrilaginous-unpetaled-franklyn.ngrok-free.dev/static/favicon/apple-touch-icon.png",
+      manifest: "https://putrilaginous-unpetaled-franklyn.ngrok-free.dev/static/favicon/manifest.json"
+    },
+
+    {
+      ico: "https://uncommemorative-auxochromic-alyson.ngrok-free.dev/static/favicon/favicon.ico",
+      png32: "https://uncommemorative-auxochromic-alyson.ngrok-free.dev/static/favicon/favicon-32x32.png",
+      png16: "https://uncommemorative-auxochromic-alyson.ngrok-free.dev/static/favicon/favicon-16x16.png",
+      apple: "https://uncommemorative-auxochromic-alyson.ngrok-free.dev/static/favicon/apple-touch-icon.png",
+      manifest: "https://uncommemorative-auxochromic-alyson.ngrok-free.dev/static/favicon/manifest.json"
+    },
+
+    {
+      ico: "{{ url_for('static', path='favicon/favicon.ico') }}",
+      png32: "{{ url_for('static', path='favicon/favicon-32x32.png') }}",
+      png16: "{{ url_for('static', path='favicon/favicon-16x16.png') }}",
+      apple: "{{ url_for('static', path='favicon/apple-touch-icon.png') }}",
+      manifest: "{{ url_for('static', path='favicon/manifest.json') }}"
+    }
+
+  ];
+
+  async function checkFile(url) {
+
+    try {
+
+      const response = await fetch(url, {
+        headers: {
+          "ngrok-skip-browser-warning": "true"
+        }
+      });
+
+      return response.ok;
+
+    } catch {
+
+      return false;
+    }
+  }
+
+  async function loadFavicons() {
+
+    for (const set of faviconSets) {
+
+      const ok = await checkFile(set.ico);
+
+      if (ok) {
+
+        document.getElementById("favicon-ico").href = set.ico;
+        document.getElementById("favicon-32").href = set.png32;
+        document.getElementById("favicon-16").href = set.png16;
+        document.getElementById("apple-touch-icon").href = set.apple;
+        document.getElementById("manifest-file").href = set.manifest;
+
+        console.log("Favicons loaded");
+
+        return;
+      }
+
+      console.warn("Failed favicon set");
+    }
+
+    console.error("All favicon fallbacks failed");
+  }
+
+  loadFavicons();
+
+</script>
 
     </head>
 
