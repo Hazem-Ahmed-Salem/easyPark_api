@@ -14,3 +14,6 @@ backuppy.txt
 uploads/
 easypark.db
 alembic
+.env
+.env.*
+!.env.example
