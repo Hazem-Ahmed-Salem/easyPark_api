@@ -12,7 +12,7 @@ class GarageOut(BaseModel):
     max_spots: int
     has_valet: bool
     phone_number: str | None = None
-    freespace:int
+    freespace:int = 0
     occupancy: float | None = None  # New field for occupancy prediction
 
     class Config:

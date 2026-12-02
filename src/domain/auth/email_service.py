@@ -13,6 +13,9 @@ async def send_email(subject: str, email_to: str, body: str):
     )
 
     fm = FastMail(conf)
+    print(f"Sending email to {email_to} with subject '{subject}'")  # For debugging, remove in production
+    print(f"Email body: {body}")  # For debugging, remove in production
+    print(f"Email configuration: {conf}")  # For debugging, remove in production
     await fm.send_message(message)
 
 

@@ -1,9 +1,11 @@
+import uuid
+
 from fastapi import APIRouter, Depends, HTTPException,status  #background_tasks
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.exc import IntegrityError
 from src.db.session import get_db
 from src.domain.auth.dependencies.current_user import get_current_user
-from src.domain.garage.services import create_garage, delete_existing_garage, toggle_garage_status, update_existing_garage
+from src.domain.garage.services import create_garage, delete_existing_garage, get_garage_by_id, toggle_garage_status, update_existing_garage
 from src.domain.garage.utils import to_garage_out
 from src.schemas.garage import GarageCreate, GarageOut
 
@@ -47,6 +49,13 @@ async def update_garage_endpoint(
 ):
     return await update_existing_garage(garage_id, data, db, current_user)
 
+@router.get("/{garage_id}")
+async def get_garage_endpoint(
+    garage_id: str,
+    db: AsyncSession = Depends(get_db),
+    current_user = Depends(get_current_user), 
+):
+    return await get_garage_by_id(garage_id, db)
 
 @router.patch("/inactivate/{garage_id}")
 async def toggle_garage_status_endpoint(

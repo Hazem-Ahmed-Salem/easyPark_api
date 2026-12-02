@@ -25,7 +25,7 @@ async def fetch_my_cars(
 
     cars = result.scalars().all()
     if not cars:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Cars not found")
+        return  []
     else:
         return [await to_car_response(car) for car in cars]
 
@@ -55,7 +55,7 @@ async def add_car(
         year=car.year,
         color=car.color,
         plate=plate,
-        plate_region=car.plate_region,
+        plate_region=car.plate_region.title() if car.plate_region else None,
         photo= f"/{file_path}" if file else None  # now it's a string path ✔️
     )
     try:
@@ -132,7 +132,7 @@ async def update_car(
         car.plate = normalize_plate(data.plate)
 
     if data.plate_region is not None:
-        car.plate_region = data.plate_region
+        car.plate_region = data.plate_region.title()
 
     try:
         await db.commit()

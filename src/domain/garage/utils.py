@@ -25,7 +25,7 @@ def to_garage_out(garage: Garage) -> GarageOut:
         phone_number=garage.phone_number,
         max_spots=garage.max_spots,
         has_valet=garage.has_valet,
-        occupancy=None, 
+        occupancy=None,
         
     )
     

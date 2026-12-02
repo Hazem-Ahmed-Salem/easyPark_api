@@ -102,12 +102,17 @@ async def subscribe_monthly_parking_session(
     now = datetime.now(timezone.utc)
 
     if session_data.start_time:
-        if session_data.start_time < now:
+        start_time = session_data.start_time
+
+        # Convert naive datetime to UTC-aware datetime
+        if start_time.tzinfo is None:
+            start_time = start_time.replace(tzinfo=timezone.utc)
+
+        if start_time < now:
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
                 detail="start_time cannot be in the past"
             )
-        start_time = session_data.start_time
     else:
         start_time = now
 

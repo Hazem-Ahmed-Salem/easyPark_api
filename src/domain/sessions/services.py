@@ -70,7 +70,7 @@ async def add_parking_session(
             detail="Monthly sessions are not supported in this endpoint"
         )
 
-    # 2. Convert IDs
+    
     try:
         car_id = uuid.UUID(session_data.car_id)
         garage_id = uuid.UUID(session_data.garage_id)
@@ -99,13 +99,25 @@ async def add_parking_session(
         )
 
     # 5. Prevent active session
-    active_session_result = await db.execute(
-        select(ParkingSession).where(
+    active_sessions = (await db.execute(select(ParkingSession)
+        .where(
             ParkingSession.car_id == car_id,
             ParkingSession.status == SessionStatus.ACTIVE
         )
-    )
-    active_session = active_session_result.scalar_one_or_none()
+        .order_by(ParkingSession.created_at.desc())
+    )).scalars().all()
+
+    if len(active_sessions) > 1:
+        keep_session = active_sessions[0]
+
+        for session in active_sessions[1:]:
+            session.status = SessionStatus.CANCELED
+
+        await db.commit()
+
+        active_session = keep_session
+    else:
+        active_session = active_sessions[0] if active_sessions else None
     if active_session:
         if active_session.start_time > now:
             raise HTTPException(
@@ -449,11 +461,17 @@ async def reserve_parking_session(
     now = datetime.now(timezone.utc)
     min_start_time = now + timedelta(minutes=15)
     min_duration = timedelta(hours=1)
-    if session_data.start_time < min_start_time:
+
+    # Convert naive datetime to UTC
+    start_time = session_data.start_time
+    if start_time.tzinfo is None:
+        start_time = start_time.replace(tzinfo=timezone.utc)
+
+    if start_time < min_start_time:
         raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Reservation must be at least 15 minutes Ahead"
-        )
+        status_code=status.HTTP_400_BAD_REQUEST,
+        detail="Reservation must be at least 15 minutes ahead"
+    )
 
     if session_data.end_time <= session_data.start_time:
         raise HTTPException(
@@ -608,6 +626,29 @@ async def fetch_my_parking_sessions(
     query = await db.execute(
         select(ParkingSession).where(
             ParkingSession.user_id == current_user.id
+        ).order_by(ParkingSession.start_time.desc())
+    )
+    sessions = query.scalars().all()
+
+    result = []
+    for session in sessions:
+        car_result = await db.execute(
+            select(Car).where(Car.id == session.car_id)
+        )
+        car = car_result.scalar_one()
+
+        result.append(build_parking_session_out(session, car))
+
+    return result
+
+async def fetch_my_parking_sessions_history(
+    db: AsyncSession,
+    current_user: User
+):
+    query = await db.execute(
+        select(ParkingSession).where(
+            ParkingSession.user_id == current_user.id,
+            ParkingSession.status != SessionStatus.ACTIVE
         ).order_by(ParkingSession.start_time.desc())
     )
     sessions = query.scalars().all()

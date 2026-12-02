@@ -97,6 +97,24 @@ async def update_existing_garage(
 
     return to_garage_out(garage)
 
+
+async def get_garage_by_id(
+    garage_id: str,
+    db: AsyncSession,
+):
+    result = await db.execute(
+        select(Garage)
+        .where(Garage.id == garage_id)
+    )
+
+    garage = result.scalar_one_or_none()
+    if not garage:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Garage not found")
+    
+    return to_garage_out(garage)
+
+
+
 async def toggle_garage_status(
     garage_id: int,
     db: AsyncSession,

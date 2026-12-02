@@ -182,7 +182,8 @@ async def email_verification_request_endpoint(
         email=current_user.email,
         otp=otp,
     )
-
+    print(f"OTP for user {current_user.email}: {otp}")  # For debugging, remove in production
+    print(f"Email verification OTP requested for user {current_user.email}")  # For debugging, remove in production
     return MessageResponse(
         message="Email verification OTP has been sent to your email address"
     )

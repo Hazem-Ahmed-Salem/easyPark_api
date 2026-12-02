@@ -19,7 +19,7 @@ async def get_profile(
 
 
 
-@router.put("/me")
+@router.patch("/me")
 async def update_profile(
     data: ProfileUpdateRequest = Depends(),
     profile_image: UploadFile | None = File(None),

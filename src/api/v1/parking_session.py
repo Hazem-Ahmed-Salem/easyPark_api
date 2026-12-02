@@ -1,7 +1,7 @@
 from fastapi import APIRouter, Depends,status,Query  #background_tasks
 from sqlalchemy.ext.asyncio import AsyncSession
 from src.db.session import get_db
-from src.domain.sessions.services import add_parking_session, cancel_parking_session, end_parking_session, fetch_my_parking_sessions, fetch_my_parking_sessions_active, fetch_my_parking_sessions_reserved, reserve_parking_session
+from src.domain.sessions.services import add_parking_session, cancel_parking_session, end_parking_session, fetch_my_parking_sessions, fetch_my_parking_sessions_active, fetch_my_parking_sessions_history, fetch_my_parking_sessions_reserved, reserve_parking_session
 from src.domain.auth.dependencies.current_user import get_current_user
 from src.models.session import ParkingSession
 from src.models.user import User
@@ -57,6 +57,15 @@ async def get_my_parking_sessions(
 ):
     sessions = await fetch_my_parking_sessions(db, current_user)    
     return sessions
+
+@router.get("/me/history", status_code=status.HTTP_200_OK,response_model=list[ParkingSessionOut])
+async def get_my_parking_sessions_history(
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    sessions = await fetch_my_parking_sessions_history(db, current_user)    
+    return sessions
+
 
 @router.get("/me/reserved", status_code=status.HTTP_200_OK,response_model=list[ParkingSessionOut])
 async def get_my_parking_sessions_reserved(
